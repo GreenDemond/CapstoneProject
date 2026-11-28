@@ -23,12 +23,19 @@ echo "To:   $DEST"
 echo "Files on the server that are not in site/ will be DELETED."
 echo
 
+echo "How to read the list below:"
+echo "  >f+++++++++  a new file is copied to the server"
+echo "  >f.st......  a changed file is copied (the letters say what differs)"
+echo "  .f           the file is the same, so it is skipped"
+echo "  *deleting    the file is removed from the server"
+echo
+
 if [ "${2:-}" = "--yes" ]; then
-  rsync -av --delete site/ "$DEST"
+  rsync -avv --itemize-changes --stats --delete site/ "$DEST"
   echo
   echo "Done. Now check that .git/config on the site answers 404."
 else
-  rsync -avn --delete site/ "$DEST"
+  rsync -avvn --itemize-changes --stats --delete site/ "$DEST"
   echo
   echo "That was a dry run. Nothing changed. Add --yes to do it for real."
 fi
