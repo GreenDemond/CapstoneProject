@@ -18,8 +18,11 @@ import {
   GEMINI_NAME,
   GOOGLE_BUSY,
   isGoogle,
+  GEMMA_NAME,
+  isGooglePreset,
+  presetName,
 } from "../../js/logic/settings-flow.js";
-import { addService, normalizeServices, readModelIds, inUseHelper } from "../../js/logic/ai-services.js";
+import { addService, normalizeServices, readModelIds, inUseHelper, modelTaken, GOOGLE_GEMMA_DEFAULT_MODEL } from "../../js/logic/ai-services.js";
 
 const ready = { id: "a", label: "A", url: "https://a.example.com/v1/chat/completions", model: "m", keyReady: true, checked: true };
 
@@ -172,4 +175,51 @@ test("the busy line is Google-specific only for the Google address", () => {
   assert.notEqual(setupMessage("busy", "https://openrouter.ai/api/v1/chat/completions"), GOOGLE_BUSY);
   assert.notEqual(setupMessage("busy"), GOOGLE_BUSY);
   assert.doesNotMatch(GOOGLE_BUSY, /\b(4\d\d|5\d\d)\b/);
+});
+
+test("Google Gemma needs no typed address and ends up the same as adding it by hand", () => {
+  const checked = checkService("gemma", "ignored");
+  assert.equal(checked.ok, true);
+  assert.equal(checked.url, checkService("google", "").url);
+  assert.equal(GOOGLE_GEMMA_DEFAULT_MODEL, "models/gemma-4-26b-a4b-it");
+  assert.equal(defaultModel(checked.url, [], "", "gemma"), "models/gemma-4-26b-a4b-it");
+  // The Gemini quick setup and a hand-typed Google address still start on the Gemini model.
+  assert.equal(defaultModel(checked.url, [], "", "google"), "models/gemini-flash-lite-latest");
+  assert.equal(defaultModel(checked.url, [], "", "other"), "models/gemini-flash-lite-latest");
+  assert.equal(defaultModel(checked.url, [], ""), "models/gemini-flash-lite-latest");
+  // A model already chosen is kept.
+  assert.equal(defaultModel(checked.url, [], "models/gemma-4-31b-it", "gemma"), "models/gemma-4-31b-it");
+  assert.equal(GEMMA_NAME, "Gemma");
+  assert.equal(presetName("gemma"), "Gemma");
+  assert.equal(presetName("google"), "Gemini");
+  assert.equal(isGooglePreset("gemma"), true);
+  assert.equal(isGooglePreset("google"), true);
+  assert.equal(isGooglePreset("other"), false);
+
+  const model = defaultModel(checked.url, [], "", "gemma");
+  const quick = addService([], { label: GEMMA_NAME, url: checked.url, model, keyHint: "1234", keyReady: true });
+  const byHand = addService([], { label: "Gemma", url: GOOGLE_BASE, model: "models/gemma-4-26b-a4b-it", keyHint: "1234", keyReady: true });
+  assert.equal(quick.error, null);
+  const { id: quickId, ...quickFields } = quick.list[0];
+  const { id: handId, ...handFields } = byHand.list[0];
+  assert.ok(quickId && handId);
+  assert.deepEqual(quickFields, handFields);
+  assert.equal(quick.list[0].effort, "minimal");
+  assert.equal(quick.list[0].model, "models/gemma-4-26b-a4b-it");
+});
+
+test("a Gemini helper and a Gemma helper can coexist; the same address and AI is refused", () => {
+  const url = checkService("google", "").url;
+  const gemini = addService([], { label: "Gemini", url, model: defaultModel(url, [], ""), keyReady: true });
+  const both = addService(gemini.list, { label: "Gemma", url, model: defaultModel(url, [], "", "gemma"), keyReady: true });
+  assert.equal(both.error, null);
+  assert.equal(both.list.length, 2);
+  assert.equal(modelTaken(both.list, url, "models/gemma-4-26b-a4b-it"), true);
+  const again = addService(both.list, { label: "Gemma two", url, model: "models/gemma-4-26b-a4b-it" });
+  assert.match(again.error, /already have a helper for that AI/);
+  const sameName = addService(gemini.list, { label: "gemma", url, model: "models/gemma-4-26b-a4b-it" });
+  assert.equal(sameName.error, null);
+  assert.match(addService(both.list, { label: "GEMMA", url, model: "models/gemma-4-31b-it" }).error, /already have a helper called that/);
+  // The same key serves both: reuse is by address, which is the same.
+  assert.equal(both.list[0].url, both.list[1].url);
 });

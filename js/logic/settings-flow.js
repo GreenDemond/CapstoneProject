@@ -1,9 +1,19 @@
 // The rules behind the AI helpers screens (design/settings-ux.md v2). No screen or network code here.
-import { chatAddress, isReady, OPENROUTER_DEFAULT_MODEL, GOOGLE_DEFAULT_MODEL, GOOGLE_HOST, hostOf, nameTaken, MAX_LABEL, NAME_TAKEN } from "./ai-services.js";
+import { chatAddress, isReady, OPENROUTER_DEFAULT_MODEL, GOOGLE_DEFAULT_MODEL, GOOGLE_GEMMA_DEFAULT_MODEL, GOOGLE_HOST, hostOf, nameTaken, MAX_LABEL, NAME_TAKEN } from "./ai-services.js";
 
 export const OPENROUTER_BASE = "https://openrouter.ai/api/v1";
 export const GOOGLE_BASE = "https://generativelanguage.googleapis.com/v1beta/openai";
 export const GEMINI_NAME = "Gemini";
+export const GEMMA_NAME = "Gemma";
+export const GEMMA_HINT = "Google's open AI model. Same Google key.";
+// The two Google quick setups; both fill the Google address and go straight to the key step.
+export function isGooglePreset(provider) {
+  return provider === "google" || provider === "gemma";
+}
+// The automatic name each Google quick setup gives the helper.
+export function presetName(provider) {
+  return provider === "gemma" ? GEMMA_NAME : GEMINI_NAME;
+}
 export const GOOGLE_KEY_PAGE = "https://aistudio.google.com/apikey";
 
 // The three steps shown on the key step for Google (design/gemini-quick-setup.md).
@@ -92,7 +102,7 @@ export function looksLikeOpenRouter(typed) {
 
 // Step 1 checks, before any key is typed. Returns { ok, url } or { ok: false, kind }.
 export function checkService(provider, typedAddress) {
-  const typed = provider === "openrouter" ? OPENROUTER_BASE : provider === "google" ? GOOGLE_BASE : typedAddress;
+  const typed = provider === "openrouter" ? OPENROUTER_BASE : isGooglePreset(provider) ? GOOGLE_BASE : typedAddress;
   if (provider === "other") {
     if (typeof typed !== "string" || typed.trim() === "") {
       return { ok: false, kind: "notAddress" };
@@ -115,7 +125,9 @@ export function orderModels(ids, preselected) {
   return preselected ? [preselected, ...rest] : rest;
 }
 
-export function defaultModel(chatUrl, ids, current) {
+// provider is the quick setup the student chose ("gemma" starts on the Gemma model; a hand-typed Google address, and
+// the Gemini quick setup, start on the Gemini one).
+export function defaultModel(chatUrl, ids, current, provider = "") {
   if (current) {
     return current;
   }
@@ -123,7 +135,7 @@ export function defaultModel(chatUrl, ids, current) {
     return OPENROUTER_DEFAULT_MODEL;
   }
   if (hostOf(chatUrl) === GOOGLE_HOST) {
-    return GOOGLE_DEFAULT_MODEL;
+    return provider === "gemma" ? GOOGLE_GEMMA_DEFAULT_MODEL : GOOGLE_DEFAULT_MODEL;
   }
   return ids.length === 1 ? ids[0] : "";
 }

@@ -6,6 +6,8 @@ export const MAX_LABEL = 60;
 export const OPENROUTER_DEFAULT_MODEL = "openrouter/free";
 // Chosen by the parent on 2026-11-28 (not picked by an agent). Sent exactly as written, with the models/ prefix.
 export const GOOGLE_DEFAULT_MODEL = "models/gemini-flash-lite-latest";
+// Chosen by the parent on 2026-11-29 (confirmed working). Only the Gemma quick setup starts on it.
+export const GOOGLE_GEMMA_DEFAULT_MODEL = "models/gemma-4-26b-a4b-it";
 export const GOOGLE_HOST = "generativelanguage.googleapis.com";
 export const OPENROUTER_ADDRESS = "https://openrouter.ai/api/v1/chat/completions";
 export const MAX_MODEL = 100;

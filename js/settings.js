@@ -20,7 +20,9 @@ import {
   setupMessage,
   isOpenRouter,
   isGoogle,
-  GEMINI_NAME,
+  GEMMA_HINT,
+  isGooglePreset,
+  presetName,
   GEMINI_STEPS,
   GEMINI_LINK_TEXT,
   GEMINI_LINK_HINT,
@@ -242,7 +244,7 @@ function startFlow(mode, item) {
     address: "",
     model: item?.model ?? "",
     label: item?.label ?? "",
-    autoName: false, // true while the name is the automatic "Gemini", so switching service can clear it
+    autoName: false, // true while the name is the automatic "Gemini" or "Gemma", so switching service can clear it
     name: "", // the name typed on the pick step (add only); blank means automatic
     keyHint: item?.keyHint ?? "",
     path,
@@ -350,6 +352,7 @@ function renderServiceStep() {
     el("legend", { class: "visually-hidden", text: "Which service?" }),
     radioOption("service-openrouter", "OpenRouter", "A popular service with many AIs. You need a key. An adult may need to make the account.", flow.provider === "openrouter"),
     radioOption("service-gemini", "Google Gemini", "Google's AI. Needs a key from your Google account.", flow.provider === "google"),
+    radioOption("service-gemma", "Google Gemma", GEMMA_HINT, flow.provider === "gemma"),
     radioOption("service-other", "Another service", "An AI on a computer or service you already have.", flow.provider === "other"),
   );
   const addressInput = el("input", { id: "flow-address", type: "text", autocomplete: "off", spellcheck: "false", value: flow.address });
@@ -383,7 +386,9 @@ function renderServiceStep() {
         ? "openrouter"
         : body.querySelector("#service-gemini").checked
           ? "google"
-          : body.querySelector("#service-other").checked
+          : body.querySelector("#service-gemma").checked
+            ? "gemma"
+            : body.querySelector("#service-other").checked
             ? "other"
             : null;
       if (!provider) {
@@ -399,12 +404,18 @@ function renderServiceStep() {
       if (flow.url && result.url !== flow.url) {
         dropKey(); // a key (typed or reused) belongs to the old address and must never go to a new one
       }
+      if (flow.mode === "add" && flow.provider !== provider) {
+        // A new choice starts the pick over, so Gemini's model never carries into Gemma (or the other way).
+        flow.pick = "";
+        flow.model = "";
+        flow.models = null;
+      }
       flow.provider = provider;
       flow.url = result.url;
-      if (provider === "google" && flow.name === "") {
-        flow.name = GEMINI_NAME;
+      if (isGooglePreset(provider) && (flow.name === "" || flow.autoName)) {
+        flow.name = presetName(provider);
         flow.autoName = true;
-      } else if (provider !== "google" && flow.autoName) {
+      } else if (!isGooglePreset(provider) && flow.autoName) {
         flow.name = "";
         flow.autoName = false;
       }
@@ -486,25 +497,31 @@ function renderKeyStep() {
       body.append(reuse);
     }
   }
+  // With a saved Google key to reuse (Gemini and Gemma share one key) the get-a-key steps are left out.
+  const haveDonor = body.querySelector("#key-reuse") !== null;
   const keyHelp = isGoogle(flow.url)
     ? el(
         "div",
         { id: "gemini-steps" },
-        el("p", { text: "Get a key from Google in 3 steps:" }),
-        el(
-          "ol",
-          {},
-          el(
-            "li",
-            {},
-            el("span", { text: `${GEMINI_STEPS[0]} ` }),
-            el("a", { href: GOOGLE_KEY_PAGE, target: "_blank", rel: "noopener noreferrer", text: GEMINI_LINK_TEXT }),
-            el("span", { class: "hint", text: ` ${GEMINI_LINK_HINT}` }),
-          ),
-          el("li", { text: GEMINI_STEPS[1] }),
-          el("li", { text: GEMINI_STEPS[2] }),
-        ),
-        el("p", { class: "hint", text: GEMINI_RENAMED }),
+        ...(haveDonor
+          ? []
+          : [
+              el("p", { text: "Get a key from Google in 3 steps:" }),
+              el(
+                "ol",
+                {},
+                el(
+                  "li",
+                  {},
+                  el("span", { text: `${GEMINI_STEPS[0]} ` }),
+                  el("a", { href: GOOGLE_KEY_PAGE, target: "_blank", rel: "noopener noreferrer", text: GEMINI_LINK_TEXT }),
+                  el("span", { class: "hint", text: ` ${GEMINI_LINK_HINT}` }),
+                ),
+                el("li", { text: GEMINI_STEPS[1] }),
+                el("li", { text: GEMINI_STEPS[2] }),
+              ),
+              el("p", { class: "hint", text: GEMINI_RENAMED }),
+            ]),
         el("p", { class: "hint", id: "gemini-blocked", text: GEMINI_BLOCKED }),
         el("p", { class: "hint", id: "gemini-privacy", text: GEMINI_PRIVACY }),
       )
@@ -610,7 +627,7 @@ function renderPickStep() {
       const model = name.slice(0, 100);
       if (nameInput) {
         flow.name = nameInput.value.trim();
-        if (flow.name !== GEMINI_NAME) {
+        if (flow.name !== presetName(flow.provider)) {
           flow.autoName = false;
         }
         if (flow.name !== "" && nameTaken(aiSettings.services, flow.name)) {
@@ -650,7 +667,7 @@ function renderPickStep() {
     }
     flow.models = result.models;
     status.textContent = "";
-    const preselected = defaultModel(flow.url, result.models, flow.model);
+    const preselected = defaultModel(flow.url, result.models, flow.model, flow.provider);
     flow.pick = flow.pick || preselected;
     drawChoices(choices, orderModels(result.models, preselected), () => {
       typed.value = "";
