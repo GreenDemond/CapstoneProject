@@ -10,6 +10,7 @@ import {
   normalizeServices,
   MAX_SERVICES,
   reasoningFor,
+  defaultEffortFor,
   EFFORTS,
   EFFORT_IGNORED_LINE,
   MUST_THINK_LINE,
@@ -219,10 +220,44 @@ test("loading drops repeated ids, names, or the same AI at the same address, kee
   assert.deepEqual(services.map((s) => s.id), ["a", "d"]);
 });
 
-test("new helpers start on Low effort", () => {
+test("new helpers start on Low effort (Minimal at Google)", () => {
   assert.equal(addService([], { label: "R", url: "https://openrouter.ai/api/v1" }).list[0].effort, "low");
   assert.equal(addService([], { label: "O", url: "https://home.example.com", model: "m" }).list[0].effort, "low");
-  assert.deepEqual(EFFORTS.map((e) => e.label), ["None", "Low", "Medium", "High"]);
+  // Changed on purpose (2026-11-29): Minimal was added to the list of efforts, between None and Low.
+  assert.deepEqual(EFFORTS.map((e) => e.label), ["None", "Minimal", "Low", "Medium", "High"]);
+  assert.equal(addService([], { label: "G", url: "https://generativelanguage.googleapis.com/v1beta/openai" }).list[0].effort, "minimal");
+  assert.equal(defaultEffortFor("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"), "minimal");
+  assert.equal(defaultEffortFor("https://openrouter.ai/api/v1/chat/completions"), "low");
+  assert.equal(defaultEffortFor("not an address"), "low");
+});
+
+test("Google gets only reasoning_effort; None is sent as minimal", () => {
+  const google = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+  for (const effort of ["minimal", "low", "medium", "high"]) {
+    assert.deepEqual(reasoningFor({ url: google, effort }), { reasoning_effort: effort });
+  }
+  assert.deepEqual(reasoningFor({ url: google, effort: "none" }), { reasoning_effort: "minimal" });
+  assert.deepEqual(reasoningFor({ url: google }), { reasoning_effort: "minimal" });
+  assert.deepEqual(reasoningFor({ url: google, effort: "extreme" }), { reasoning_effort: "minimal" });
+  // Other hosts are unchanged.
+  const router = "https://openrouter.ai/api/v1/chat/completions";
+  assert.deepEqual(reasoningFor({ url: router, effort: "minimal" }), { reasoning: { effort: "minimal" } });
+  assert.deepEqual(reasoningFor({ url: "https://home.example.com/v1/chat/completions", effort: "minimal" }), { reasoning: { effort: "minimal" }, reasoning_effort: "minimal" });
+  // A look-alike host does not get the Google treatment.
+  assert.ok("reasoning" in reasoningFor({ url: "https://generativelanguage.googleapis.com.evil.test/v1/chat/completions", effort: "low" }));
+});
+
+test("a saved Google helper keeps its effort; a damaged one becomes Minimal, others Low", () => {
+  const google = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+  const cleaned = normalizeServices({
+    services: [
+      { id: "a", label: "A", url: google, model: "1", effort: "low" },
+      { id: "b", label: "B", url: google, model: "2", effort: "extreme" },
+      { id: "c", label: "C", url: google, model: "3" },
+      { id: "d", label: "D", url: "https://home.example.com/v1/chat/completions", model: "4", effort: 7 },
+    ],
+  });
+  assert.deepEqual(cleaned.services.map((s) => s.effort), ["low", "minimal", "minimal", "low"]);
 });
 
 test("normalizeServices keeps a valid effort, otherwise Low, and drops the old think field", () => {

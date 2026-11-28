@@ -68,18 +68,26 @@ export function addService(list, { label, url, model = "", keyHint = "", checked
     return { list, error: NAME_TAKEN };
   }
   const name = typedName === "" ? uniqueName(list, autoName(chat, modelName)) : typedName;
-  const service = { id: newId(), label: name, url: chat, model: modelName, keyHint, keyReady, checked, effort: DEFAULT_EFFORT };
+  const service = { id: newId(), label: name, url: chat, model: modelName, keyHint, keyReady, checked, effort: defaultEffortFor(chat) };
   return { list: [...list, service], error: null };
 }
 
-// How hard the AI should think. Every helper has one; new helpers start on Low.
+// How hard the AI should think. Every helper has one; new helpers start on Low, and on Minimal at Google.
+// Minimal is Google's lowest setting (Gemini cannot switch thinking off; design/gemma-quick-setup.md).
 export const EFFORTS = [
   { value: "none", label: "None" },
+  { value: "minimal", label: "Minimal" },
   { value: "low", label: "Low" },
   { value: "medium", label: "Medium" },
   { value: "high", label: "High" },
 ];
 export const DEFAULT_EFFORT = "low";
+export const GOOGLE_DEFAULT_EFFORT = "minimal";
+
+// The effort a new helper at this address starts on (and a damaged saved one falls back to).
+export function defaultEffortFor(chatUrl) {
+  return hostOf(chatUrl ?? "") === GOOGLE_HOST ? GOOGLE_DEFAULT_EFFORT : DEFAULT_EFFORT;
+}
 
 export const DUPLICATE_HELPER = "You already have a helper for that AI at that address.";
 export const NAME_TAKEN = "You already have a helper called that. Pick another name.";
@@ -224,8 +232,8 @@ export function normalizeServices(data) {
       keyReady: false,
       // Only a helper saved with "Save it anyway" is marked as not checked; older saved helpers count as checked.
       checked: s.checked !== false,
-      // How hard the AI should think. An unknown or missing value becomes Low; the old on/off setting is dropped.
-      effort: EFFORTS.some((e) => e.value === s.effort) ? s.effort : DEFAULT_EFFORT,
+      // How hard the AI should think. An unknown or missing value becomes Low (Minimal at Google); the old on/off setting is dropped.
+      effort: EFFORTS.some((e) => e.value === s.effort) ? s.effort : defaultEffortFor(parseAddress(s.url).url),
     }));
   // Damaged or hand-edited data could repeat an id, a name, or an address with the same AI. Keep the first.
   const unique = [];
@@ -301,11 +309,17 @@ export function chatAddress(typed) {
   return null;
 }
 
-// The extra fields added to every request: the helper's thinking effort, always sent. OpenRouter gets its
-// own field. For any other service we do not know which field it honours, so the common ones are sent;
+// The extra fields added to every request: the helper's thinking effort, always sent. Google gets only
+// reasoning_effort. OpenRouter gets its own field. For any other service we do not know which field it honours, so the common ones are sent;
 // a service that ignores them just uses its own setting.
 export function reasoningFor(service) {
-  const effort = EFFORTS.some((e) => e.value === service?.effort) ? service.effort : DEFAULT_EFFORT;
+  const effort = EFFORTS.some((e) => e.value === service?.effort) ? service.effort : defaultEffortFor(service?.url);
+  // Google documents only reasoning_effort, and an unknown field could earn a 400 (then the retry would send
+  // no setting at all, so the model's own, possibly high, default). "none" is refused by Gemini 3 and 4,
+  // so None is sent as the lowest setting, minimal.
+  if (hostOf(service?.url ?? "") === GOOGLE_HOST) {
+    return { reasoning_effort: effort === "none" ? "minimal" : effort };
+  }
   if (hostOf(service?.url ?? "") === "openrouter.ai") {
     return { reasoning: { effort } };
   }

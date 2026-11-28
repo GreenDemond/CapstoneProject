@@ -179,3 +179,79 @@ test("Suggest some to start sends the effort too, and says so once if the AI ref
   await expect(page.locator("#message")).toContainText(IGNORED);
   expect(bodies(seen).length).toBe(2);
 });
+
+// Google (Gemini): thinking is Minimal by default, and only reasoning_effort is sent (design/gemma-quick-setup.md).
+const GOOGLE = { host: "https://generativelanguage.googleapis.com", base: "/v1beta/openai", models: ["models/gemini-a", "models/gemini-flash-lite-latest"] };
+const GOOGLE_HINT = "Gemini can't fully switch thinking off. Minimal is the lowest, and None is sent as Minimal.";
+
+async function addGemini(page) {
+  await page.getByRole("button", { name: "Add an AI helper" }).click();
+  await page.getByLabel(/^Google Gemini/).check();
+  await nextButton(page).click();
+  await page.getByLabel("Your key").fill(KEY);
+  await nextButton(page).click();
+  await nextButton(page).click();
+  await expect(page.getByRole("button", { name: "Done" })).toBeVisible({ timeout: 15000 });
+  await page.getByRole("button", { name: "Done" }).click();
+}
+
+test("Google: the check and the chat send only reasoning_effort minimal; Manage shows Minimal and the hint", async ({ page }) => {
+  const seen = await standIn(page, GOOGLE);
+  await openSettings(page);
+  await addGemini(page);
+  const check = bodies(seen)[0];
+  expect(check.reasoning_effort).toBe("minimal");
+  expect(check).not.toHaveProperty("reasoning");
+  expect(check).not.toHaveProperty("chat_template_kwargs");
+  await page.getByRole("button", { name: /^Manage/ }).click();
+  const select = page.getByLabel(LABEL);
+  await expect(select).toHaveValue("minimal");
+  await expect(select.locator("option")).toHaveText(["None (same as Minimal)", "Minimal (fastest)", "Low", "Medium", "High (slowest)"]);
+  await expect(page.getByText(GOOGLE_HINT)).toBeVisible();
+  await page.getByRole("button", { name: "Back" }).first().click();
+
+  await toChat(page);
+  await say(page, "I need help starting");
+  await expect(page.getByRole("log", { name: "Chat" })).toContainText("ok");
+  const chat = bodies(seen).at(-1);
+  expect(chat.reasoning_effort).toBe("minimal");
+  expect(chat).not.toHaveProperty("reasoning");
+  expect(chat).not.toHaveProperty("chat_template_kwargs");
+});
+
+test("Google: None is sent as minimal, Medium as medium, and nothing else is added", async ({ page }) => {
+  const seen = await standIn(page, GOOGLE);
+  await openSettings(page);
+  await addGemini(page);
+  await chooseEffort(page, "None (same as Minimal)");
+  await toChat(page);
+  await say(page, "hello");
+  await expect(page.getByRole("log", { name: "Chat" })).toContainText("ok");
+  expect(bodies(seen).at(-1).reasoning_effort).toBe("minimal");
+
+  await page.getByRole("button", { name: "Back" }).click();
+  await openScreen(page, "Settings");
+  await chooseEffort(page, "Medium");
+  await toChat(page);
+  const before = seen.chat.length;
+  await say(page, "again");
+  await expect.poll(() => seen.chat.length).toBeGreaterThan(before);
+  const medium = bodies(seen).at(-1);
+  expect(medium.reasoning_effort).toBe("medium");
+  expect(Object.keys(medium).filter((k) => /reason|think|template|extra/.test(k))).toEqual(["reasoning_effort"]);
+});
+
+test("Google: a service that refuses the field still answers via the retry, with the one-line note", async ({ page }) => {
+  await standIn(page, GOOGLE);
+  await openSettings(page);
+  await addGemini(page);
+  const seen = await standIn(page, { ...GOOGLE, rejectReasoning: true });
+  await toChat(page);
+  await say(page, "first");
+  await expect(page.getByRole("log", { name: "Chat" })).toContainText("ok");
+  await expect(page.getByText(IGNORED)).toBeVisible();
+  const sent = bodies(seen);
+  expect(sent.length).toBe(2);
+  expect(sent[0].reasoning_effort).toBe("minimal");
+  expect(sent[1]).not.toHaveProperty("reasoning_effort");
+});

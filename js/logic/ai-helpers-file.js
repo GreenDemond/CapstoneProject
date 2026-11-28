@@ -3,7 +3,7 @@
 // (backup.js) never holds AI settings, and this file never holds anything else.
 // Loading is strict: every part is checked, anything unknown is dropped, a bad file changes nothing,
 // and loading only ever adds helpers. It never edits or removes one the student already has.
-import { addService, chatAddress, EFFORTS, DEFAULT_EFFORT, MAX_SERVICES, MAX_LABEL, MAX_MODEL } from "./ai-services.js";
+import { addService, chatAddress, EFFORTS, defaultEffortFor, MAX_SERVICES, MAX_LABEL, MAX_MODEL } from "./ai-services.js";
 import { cleanKeysBlock } from "./helpers-crypto.js";
 
 export const FILE_APP = "focus-app-ai-helpers";
@@ -61,7 +61,7 @@ export function buildHelpersFile(services, { keysBlock = null, nowIso = new Date
     label: service.label,
     url: service.url,
     model: service.model,
-    effort: EFFORTS.some((e) => e.value === service.effort) ? service.effort : DEFAULT_EFFORT,
+    effort: EFFORTS.some((e) => e.value === service.effort) ? service.effort : defaultEffortFor(service.url),
   }));
   const file = { app: FILE_APP, version: FILE_VERSION, note: FILE_NOTE, savedOn: nowIso.slice(0, 10), helpers };
   if (keysBlock !== null) {
@@ -106,7 +106,7 @@ function cleanHelper(entry, index) {
     label: typeof label === "string" ? label.trim().slice(0, MAX_LABEL).trim() : "",
     url: chat,
     model: typeof model === "string" ? model.trim().slice(0, MAX_MODEL) : "",
-    effort: EFFORTS.some((e) => e.value === effort) ? effort : DEFAULT_EFFORT,
+    effort: EFFORTS.some((e) => e.value === effort) ? effort : defaultEffortFor(chat),
   };
 }
 

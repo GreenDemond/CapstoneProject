@@ -162,7 +162,8 @@ test("Google Gemini needs no typed address and ends up the same as adding the ad
   const { id: handId, ...handFields } = byHand.list[0];
   assert.ok(quickId && handId);
   assert.deepEqual(quickFields, handFields);
-  assert.equal(quick.list[0].effort, "low");
+  // Changed on purpose (2026-11-29): Google helpers start on Minimal, not Low.
+  assert.equal(quick.list[0].effort, "minimal");
   assert.equal(quick.list[0].keyHint, "1234");
 });
 

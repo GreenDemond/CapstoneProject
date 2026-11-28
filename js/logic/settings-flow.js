@@ -17,6 +17,7 @@ export const GEMINI_LINK_HINT = "Opens Google's site in a new tab.";
 export const GEMINI_RENAMED = "Buttons may be named differently.";
 export const GEMINI_BLOCKED = "If Google says no, that's okay. The built-in steps work the same.";
 export const GEMINI_PRIVACY = "What you type goes to Google. Don't type your name or private things. Check Google's terms.";
+export const GOOGLE_EFFORT_HINT = "Gemini can't fully switch thinking off. Minimal is the lowest, and None is sent as Minimal.";
 export const GOOGLE_BUSY = "Gemini says you've used the free quota for now. Wait a bit and try again.";
 
 export function isGoogle(chatUrl) {

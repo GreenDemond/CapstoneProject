@@ -3,7 +3,7 @@
 // (draftKey) during setup, never in a form, a stored list, a message, or the log.
 import { loadAiSettings, saveAiSettings } from "./storage.js";
 import { keyStoreAvailable, saveKey, hasKey, deleteKey, readKey } from "./keystore.js";
-import { addService, removeService, inUseHelper, isReady, modelsAddress, readModelIds, hostOf, modelTaken, nameTaken, MAX_LABEL, DUPLICATE_HELPER, NAME_TAKEN, EFFORTS, DEFAULT_EFFORT } from "./logic/ai-services.js";
+import { addService, removeService, inUseHelper, isReady, modelsAddress, readModelIds, hostOf, modelTaken, nameTaken, MAX_LABEL, DUPLICATE_HELPER, NAME_TAKEN, EFFORTS, defaultEffortFor } from "./logic/ai-services.js";
 import { checkKey, keyHint, maskedKey } from "./logic/ai-key.js";
 import {
   helperStatus,
@@ -28,6 +28,7 @@ import {
   GEMINI_BLOCKED,
   GEMINI_PRIVACY,
   GOOGLE_KEY_PAGE,
+  GOOGLE_EFFORT_HINT,
 } from "./logic/settings-flow.js";
 import { testService, listModels } from "./ai-direct.js";
 import { announce } from "./ui/dom.js";
@@ -702,7 +703,7 @@ async function renderCheckStep() {
   if (!key) {
     result = { ok: false, kind: "key" };
   } else {
-    result = await testService({ url: flow.url, model: flow.model, effort: service(flow.serviceId)?.effort ?? DEFAULT_EFFORT }, key, controller?.signal);
+    result = await testService({ url: flow.url, model: flow.model, effort: service(flow.serviceId)?.effort ?? defaultEffortFor(flow.url) }, key, controller?.signal);
   }
   if (mine !== token) {
     return;
@@ -912,9 +913,13 @@ function renderManage(focusSelector = null) {
   }
 
   {
-    const labels = { none: "None (fastest)", low: "Low", medium: "Medium", high: "High (slowest, uses more credit)" };
+    const google = isGoogle(item.url);
+    const labels = google
+      ? { none: "None (same as Minimal)", minimal: "Minimal (fastest)", low: "Low", medium: "Medium", high: "High (slowest)" }
+      : { none: "None (fastest)", minimal: "Minimal", low: "Low", medium: "Medium", high: "High (slowest, uses more credit)" };
     const pick = el("select", { id: "effort-pick" });
-    for (const { value } of EFFORTS) {
+    // Other services keep their four choices; Minimal is shown there only if a helper already has it.
+    for (const { value } of EFFORTS.filter((e) => google || e.value !== "minimal" || item.effort === "minimal")) {
       pick.append(el("option", { value, text: labels[value], selected: value === item.effort }));
     }
     pick.addEventListener("change", () => {
@@ -924,7 +929,7 @@ function renderManage(focusSelector = null) {
       setMessage("Saved.");
     });
     root.append(
-      el("div", { class: "manage-row" }, el("p", {}, el("label", { for: "effort-pick", text: "How hard should the AI think?" }), " ", pick), el("p", { class: "hint", text: "Low is a good balance. Not every AI supports this; if it doesn't, it uses its own setting." })),
+      el("div", { class: "manage-row" }, el("p", {}, el("label", { for: "effort-pick", text: "How hard should the AI think?" }), " ", pick), el("p", { class: "hint", text: google ? GOOGLE_EFFORT_HINT : "Low is a good balance. Not every AI supports this; if it doesn't, it uses its own setting." })),
     );
   }
 
