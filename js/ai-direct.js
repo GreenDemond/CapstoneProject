@@ -4,6 +4,7 @@
 // key is never put in a message. Requests do not follow redirects, so an address that
 // redirects cannot move the key or the text to another place.
 import { buildSuggestBody, readSuggestReply, NOT_PROCESS_LINE } from "./logic/step-coach.js";
+import { STEPS_REPEAT_LINE } from "./logic/about-me.js";
 import { buildChatRequest, readChatReply } from "./logic/chat.js";
 import { buildMoveBody, checkReply, buildIdeaBody, readIdeaReply } from "./logic/coach-move.js";
 import { reasoningFor } from "./logic/ai-services.js";
@@ -120,11 +121,11 @@ async function postWithThinking(service, key, body, signal) {
 // Suggest some to start. Returns { steps }, { trustedAdult: true }, or { error } with a plain line (paste screen
 // wording). effortRefused: true is added when the AI refused the thinking setting.
 // input: { text, kind (an id such as "problem-set"), className (optional), count (3, 5 or 8) }.
-export async function askService(service, key, { text, kind, className = "", count, otherReady = false }, signal) {
+export async function askService(service, key, { text, kind, className = "", count, otherReady = false, aboutMe = null }, signal) {
   if (text.length > MAX_TEXT) {
     return { error: "That text is too long to send. Shorten it and try again." };
   }
-  const result = await postWithThinking(service, key, buildSuggestBody({ model: service.model, kind, text, className, count, maxTokens: 1500 }), signal);
+  const result = await postWithThinking(service, key, buildSuggestBody({ model: service.model, kind, text, className, count, maxTokens: 1500, aboutMe }), signal);
   if (result.failed) {
     return { error: COULDNT_REACH };
   }
@@ -135,12 +136,15 @@ export async function askService(service, key, { text, kind, className = "", cou
     return { error: "The service answered in a way the app doesn't understand." };
   }
   const data = result.data;
-  const reply = readSuggestReply(data?.choices?.[0]?.message?.content, count);
+  const reply = readSuggestReply(data?.choices?.[0]?.message?.content, count, aboutMe);
   if (reply.fallback === "nothing") {
     return { error: "The service didn't suggest any steps." };
   }
   if (reply.fallback === "notProcess") {
     return { error: NOT_PROCESS_LINE };
+  }
+  if (reply.fallback === "repeatsNote") {
+    return { error: STEPS_REPEAT_LINE };
   }
   return result.effortRefused ? { ...reply, effortRefused: true } : reply;
 }
@@ -185,9 +189,9 @@ export async function askIdea(service, key, { kind, assignment, className = "", 
 
 export const SEARCH_NEEDS_CREDIT = "Web search needs credit on your OpenRouter account. Untick Search the web to keep chatting for free.";
 
-// One chat turn. Returns { text, cutOff }, { empty, cutOff }, { trustedAdult }, { answerRefused }, { aborted }, or { error }.
-export async function askChat(service, key, { kind, guide, length, messages, search = false, step = "", about = {}, otherReady = false }, signal) {
-  const result = await postWithThinking(service, key, buildChatRequest({ model: service.model, kind, guide, length, messages, search, step, about }), signal);
+// One chat turn. Returns { text, cutOff }, { empty, cutOff }, { trustedAdult }, { answerRefused }, { repeatedNote }, { aborted }, or { error }.
+export async function askChat(service, key, { kind, guide, length, messages, search = false, step = "", about = {}, otherReady = false, aboutMe = null }, signal) {
+  const result = await postWithThinking(service, key, buildChatRequest({ model: service.model, kind, guide, length, messages, search, step, about, aboutMe }), signal);
   if (result.failed === "aborted") {
     return { aborted: true };
   }
@@ -207,7 +211,7 @@ export async function askChat(service, key, { kind, guide, length, messages, sea
     return { error: "The service answered in a way the app doesn't understand." };
   }
   const data = result.data;
-  const reply = readChatReply(data, length);
+  const reply = readChatReply(data, length, aboutMe);
   return result.effortRefused ? { ...reply, effortRefused: true } : reply;
 }
 

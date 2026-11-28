@@ -7,6 +7,7 @@ import { KINDS } from "./starter-steps.js";
 import { normalizeClassLabel } from "./class-label.js";
 import { normalizeStepCount } from "./step-count.js";
 import { containsSignal } from "./safety.js";
+import { aboutBlock, aboutProblemInReply } from "./about-me.js";
 
 export const STEP_RULES = [
   "You help a student break one assignment into small steps they will do themselves.",
@@ -38,12 +39,14 @@ export function buildSuggestMessage({ kind, text, className = "", count }) {
   ].join("\n");
 }
 
-export function buildSuggestBody({ model, kind, text, className = "", count, maxTokens = 1500 }) {
+// aboutMe: the student's "About how I work" note; its block follows the step rules only when switched on.
+export function buildSuggestBody({ model, kind, text, className = "", count, maxTokens = 1500, aboutMe = null }) {
+  const note = aboutBlock(aboutMe);
   return {
     model,
     max_tokens: maxTokens,
     messages: [
-      { role: "system", content: STEP_RULES },
+      { role: "system", content: note === "" ? STEP_RULES : `${STEP_RULES}\n\n${note}` },
       { role: "user", content: buildSuggestMessage({ kind, text, className, count }) },
     ],
   };
@@ -63,8 +66,8 @@ export function parseSteps(content) {
 }
 
 // Turns the reply into { trustedAdult: true }, { steps } (each one passed the process-step check, at most
-// count + 3), or { fallback: "nothing" | "notProcess" }. One bad step means no AI steps (fails closed).
-export function readSuggestReply(content, count) {
+// count + 3), or { fallback: "nothing" | "notProcess" | "repeatsNote" }. One bad step means no AI steps (fails closed).
+export function readSuggestReply(content, count, aboutMe = null) {
   if (containsSignal(content)) {
     return { trustedAdult: true };
   }
@@ -74,6 +77,9 @@ export function readSuggestReply(content, count) {
   }
   if (!steps.every((step) => isProcessStep(step, STEP_LENGTH))) {
     return { fallback: "notProcess" };
+  }
+  if (steps.some((step) => aboutProblemInReply(step, aboutMe))) {
+    return { fallback: "repeatsNote" }; // a step repeated the student's own note: fails closed like the check above
   }
   return { steps: steps.slice(0, Math.max(normalizeStepCount(count), 1) + EXTRA_STEPS) };
 }

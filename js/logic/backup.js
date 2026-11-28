@@ -11,6 +11,7 @@ import { normalizeChatSettings } from "./chat-settings.js";
 import { normalizeChats } from "./chat-store.js";
 import { normalizeCalendarItems, normalizeCounts, MAX_TITLE, MAX_NOTES, MAX_LINKS } from "./calendar.js";
 import { plural } from "./looking-back.js";
+import { normalizeAbout, MAX_HOW, MAX_EXAMPLE } from "./about-me.js";
 
 export const FILE_APP = "focus-app-copy";
 export const FILE_VERSION = 1;
@@ -22,7 +23,7 @@ export const MAX_LINK_LENGTH = 500;
 export const MAX_CHAT_TITLE = 100;
 const MAX_DATE_TEXT = 40;
 
-const DATA_NAMES = ["profile", "calendar", "work", "parked", "recall", "moments", "helps", "blocks", "chat", "tips"];
+const DATA_NAMES = ["profile", "calendar", "work", "parked", "recall", "moments", "helps", "blocks", "chat", "about", "tips"];
 
 function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -61,6 +62,11 @@ export function buildBackup(sections, { includeChats = false, nowIso = new Date(
   const chat = sections.chatSettings;
   if (chat && (Object.keys(chat.guides ?? {}).length > 0 || Object.keys(chat.lengths ?? {}).length > 0)) {
     data.chat = { guides: chat.guides ?? {}, lengths: chat.lengths ?? {} };
+  }
+  // The two boxes only: the switch is never put in a copy, so a loaded copy never starts sending text.
+  const about = sections.about ? normalizeAbout(sections.about) : null;
+  if (about && (about.how.trim() !== "" || about.example.trim() !== "")) {
+    data.about = { how: about.how.slice(0, MAX_HOW), example: about.example.slice(0, MAX_EXAMPLE) };
   }
   if (sections.tipsHidden === true) data.tips = { stepTipsHidden: true };
   const file = { app: FILE_APP, fileVersion: FILE_VERSION, savedOn: nowIso, data };
@@ -168,6 +174,14 @@ export function parseBackup(text, byteSize = null) {
     sections.chat = Object.keys(clean.guides).length > 0 || Object.keys(clean.lengths).length > 0 ? clean : null;
   }
 
+  const about = own(data, "about");
+  if (present(about)) {
+    if (!isPlainObject(about)) return bad(DAMAGED);
+    // Only the text comes in; the switch always arrives off.
+    const clean = normalizeAbout({ how: own(about, "how"), example: own(about, "example"), on: false });
+    sections.about = clean.how.trim() !== "" || clean.example.trim() !== "" ? clean : null;
+  }
+
   const tips = own(data, "tips");
   if (present(tips)) {
     if (!isPlainObject(tips)) return bad(DAMAGED);
@@ -201,6 +215,7 @@ export function describeBackup(sections, chats) {
   if (sections.helps) lines.push(plural(sections.helps.length, "did-that-help mark", "did-that-help marks"));
   if (sections.blocks) lines.push(plural(sections.blocks.length, "answer about how long a step felt", "answers about how long a step felt"));
   if (sections.chat) lines.push("My chat guides");
+  if (sections.about) lines.push("My notes about how I work");
   if (chats !== undefined) lines.push(plural(chats.length, "saved chat", "saved chats"));
   if (lines.length === 0) lines.push("Nothing saved (it would clear what is saved here)");
   return lines;

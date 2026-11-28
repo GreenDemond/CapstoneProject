@@ -14,6 +14,7 @@ import { normalizeReflections } from "./logic/reflection.js";
 import { normalizeCourses } from "./logic/courses.js";
 import { normalizeChatSettings } from "./logic/chat-settings.js";
 import { normalizeChats } from "./logic/chat-store.js";
+import { normalizeAbout } from "./logic/about-me.js";
 import { normalizeCalendarItems, normalizeCounts } from "./logic/calendar.js";
 
 export const STORAGE_KEY = "focusapp.v1";
@@ -440,6 +441,23 @@ export function saveChatSettings(settings, storage = defaultStorage()) {
   return saveSection("chat", { guides: settings.guides, lengths: settings.lengths }, storage);
 }
 
+// "About how I work": two boxes and a switch, in their own section. Old or damaged data loads empty and off.
+export function loadAbout(storage = defaultStorage()) {
+  if (!storage) {
+    return normalizeAbout(null);
+  }
+  try {
+    return normalizeAbout(readSection(storage, "about") ?? null);
+  } catch {
+    return normalizeAbout(null);
+  }
+}
+
+// Returns true only if the browser confirmed the save. Text is cut to its limits.
+export function saveAbout(about, storage = defaultStorage()) {
+  return saveSection("about", normalizeAbout(about), storage);
+}
+
 // Saved chats live in their own key, so a full chat store can never stop the steps, profile,
 // or calendar from saving (design/chat-history.md). Bad chats and items are dropped one by one.
 export function loadChats(storage = defaultStorage()) {
@@ -491,6 +509,7 @@ export function loadForBackup(storage = defaultStorage()) {
     helps: loadHelps(storage),
     blocks: loadBlockAnswers(storage),
     chatSettings: loadChatSettings(storage),
+    about: loadAbout(storage),
     tipsHidden: loadStepTipsHidden(storage),
     chats: loadChats(storage),
   };
