@@ -17,6 +17,9 @@ import { el, button, announce } from "../ui/dom.js";
 import { showScreen, setStepsPreviewOpen } from "../ui/screens.js";
 import { LOOKUP_ENABLED } from "../lookup-config.js";
 import { openLookup } from "./lookup.js";
+import { coachHelper, runCoachMove } from "../coach-ai.js";
+import { canAskQuestion, stuckFacts, fallbackLine } from "../logic/coach-move.js";
+import { TRUSTED_ADULT_LINE } from "../logic/chat.js";
 import { openChatAboutStep, chatReady } from "./chat.js";
 import { TALK_ABOUT_BUTTON } from "../logic/chat-steps.js";
 
@@ -36,6 +39,13 @@ let mode = "steps"; // "steps", "stuck", "drifting", "recall", "done"
 let askOn = null; // null until the Stuck sheet opens, then the step text the student may edit
 let askTried = "";
 let askDontGet = "";
+// The Stuck question (design/coach-stuck-question.md). Memory only, per step.
+let coachAsks = 0;
+let coachBusy = false;
+let coachLine = ""; // the question, the fixed line, or the trusted-adult line on screen
+let coachFixed = false; // the fixed line is on screen
+let coachAbort = null;
+let coachRun = 0;
 let parked = [];
 let recalls = [];
 let parkOpen = false;
@@ -202,7 +212,75 @@ export function openWorkScreen(texts, existing = null) {
   workHeading.focus();
 }
 
+function resetCoach() {
+  coachRun += 1; // a late reply for the old step is ignored
+  coachAbort?.abort();
+  coachAbort = null;
+  coachAsks = 0;
+  coachBusy = false;
+  coachLine = "";
+  coachFixed = false;
+}
+
+async function askCoachQuestion(step) {
+  const hint = hintsShown;
+  if (!canAskQuestion({ hintsShown: Math.min(hint + 1, STUCK_HINTS.length), asks: coachAsks, busy: coachBusy, fallbackShown: coachFixed })) {
+    return;
+  }
+  coachBusy = true;
+  coachAsks += 1;
+  const run = coachRun;
+  const abort = new AbortController();
+  coachAbort = abort;
+  renderWork();
+  workBody.querySelector("#coach-status")?.focus();
+  const showTried = showAskPerson(Math.min(hintsShown + 1, STUCK_HINTS.length), STUCK_HINTS.length);
+  const { facts, source } = stuckFacts({ kind: work.kind ?? getChosenKind(), step: step.text, tried: showTried ? askTried : "" });
+  const result = coachHelper() ? await runCoachMove({ moveKey: "stuckQuestion", facts, source }, abort.signal) : { fallback: true };
+  if (run !== coachRun || result.aborted) {
+    return;
+  }
+  coachBusy = false;
+  coachAbort = null;
+  if (result.line) {
+    coachLine = result.line;
+  } else if (result.trustedAdult) {
+    coachLine = TRUSTED_ADULT_LINE;
+  } else if (result.fallback) {
+    coachLine = fallbackLine("stuckQuestion");
+    coachFixed = true;
+  }
+  if (mode === "stuck") {
+    renderWork();
+    workBody.querySelector("#coach-status")?.focus();
+  }
+}
+
+// The question card on the Stuck view: the button, what is sent, and the line.
+function coachSection(step) {
+  const wrap = el("div", undefined, { class: "ask" });
+  const showTried = showAskPerson(Math.min(hintsShown + 1, STUCK_HINTS.length), STUCK_HINTS.length);
+  const helper = coachHelper();
+  if (canAskQuestion({ hintsShown: Math.min(hintsShown + 1, STUCK_HINTS.length), asks: coachAsks, busy: coachBusy, fallbackShown: coachFixed })) {
+    const ask = button("Ask me a question", () => askCoachQuestion(step));
+    ask.id = "coach-ask";
+    wrap.append(ask);
+    if (helper) {
+      wrap.append(el("p", showTried ? `This step, and what you wrote under I tried, are sent to ${helper.label}.` : `This step is sent to ${helper.label}.`, { class: "hint" }));
+    }
+  }
+  const status = el("p", coachBusy ? "Thinking of a question..." : coachLine, { class: "gentle", id: "coach-status", tabindex: "-1", role: "status" });
+  if (coachBusy || coachLine !== "") {
+    wrap.append(status);
+  }
+  if (coachFixed && !helper) {
+    wrap.append(el("p", "No AI helper is set up, so here is a fixed question.", { class: "hint" }));
+  }
+  return wrap;
+}
+
 function resetAsk() {
+  resetCoach();
   askOn = null;
   askTried = "";
   askDontGet = "";
@@ -210,6 +288,7 @@ function resetAsk() {
 
 function closeWork() {
   stopTimer();
+  resetCoach();
   helpCard = null;
   helpNote = "";
   const finished = Boolean(work && allDone(work));
@@ -617,6 +696,7 @@ function renderWork(focusStep = true) {
     if (showAskPerson(Math.min(hintsShown + 1, STUCK_HINTS.length), STUCK_HINTS.length)) {
       workBody.append(askSection(step));
     }
+    workBody.append(coachSection(step));
     if (chatReady()) {
       const talkButton = button(TALK_ABOUT_BUTTON, () => openChatAboutStep(step.text, work.kind ?? getChosenKind(), () => workBody.querySelector("#stuck-talk")?.focus()));
       talkButton.id = "stuck-talk";

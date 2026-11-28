@@ -5,6 +5,7 @@
 // redirects cannot move the key or the text to another place.
 import { buildSuggestBody, readSuggestReply, NOT_PROCESS_LINE } from "./logic/step-coach.js";
 import { buildChatRequest, readChatReply } from "./logic/chat.js";
+import { buildMoveBody, checkReply } from "./logic/coach-move.js";
 import { reasoningFor } from "./logic/ai-services.js";
 import { failureKindForStatus } from "./logic/settings-flow.js";
 
@@ -134,6 +135,31 @@ export async function askService(service, key, { text, kind, className = "", cou
     return { error: NOT_PROCESS_LINE };
   }
   return result.effortRefused ? { ...reply, effortRefused: true } : reply;
+}
+
+// One coaching move (js/logic/coach-move.js). Returns { line }, { nothing: true }, { trustedAdult: true },
+// { fallback: true } (use the move's fixed line: any failure, an empty reply, or a reply that fails its checks)
+// or { aborted: true }. A failure is never turned into a message that blames the student.
+// facts: the quoted fact lines; source: the student's own text the line may borrow words from.
+export async function askMove(service, key, { moveKey, facts, source = "" }, signal) {
+  const result = await postWithThinking(service, key, buildMoveBody({ model: service.model, moveKey, facts }), signal);
+  if (result.failed === "aborted") {
+    return { aborted: true };
+  }
+  if (result.failed || !result.response.ok || result.badBody) {
+    return { fallback: true };
+  }
+  const checked = checkReply(result.data?.choices?.[0]?.message?.content, moveKey, { source });
+  if (checked.outcome === "line") {
+    return { line: checked.text };
+  }
+  if (checked.outcome === "nothing") {
+    return { nothing: true };
+  }
+  if (checked.outcome === "trustedAdult") {
+    return { trustedAdult: true };
+  }
+  return { fallback: true };
 }
 
 export const SEARCH_NEEDS_CREDIT = "Web search needs credit on your OpenRouter account. Untick Search the web to keep chatting for free.";
