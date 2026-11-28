@@ -5,7 +5,7 @@
 // redirects cannot move the key or the text to another place.
 import { buildSuggestBody, readSuggestReply, NOT_PROCESS_LINE } from "./logic/step-coach.js";
 import { buildChatRequest, readChatReply } from "./logic/chat.js";
-import { buildMoveBody, checkReply } from "./logic/coach-move.js";
+import { buildMoveBody, checkReply, buildIdeaBody, readIdeaReply } from "./logic/coach-move.js";
 import { reasoningFor } from "./logic/ai-services.js";
 import { failureKindForStatus } from "./logic/settings-flow.js";
 
@@ -160,6 +160,19 @@ export async function askMove(service, key, { moveKey, facts, source = "" }, sig
     return { trustedAdult: true };
   }
   return { fallback: true };
+}
+
+// Give me an idea: one next step. Returns { idea }, { trustedAdult: true }, { fallback: true } or { aborted: true }.
+// Any failure is a fallback; nothing blames the student.
+export async function askIdea(service, key, { kind, assignment, className = "", stepsSoFar = [] }, signal) {
+  const result = await postWithThinking(service, key, buildIdeaBody({ model: service.model, kind, assignment, className, stepsSoFar }), signal);
+  if (result.failed === "aborted") {
+    return { aborted: true };
+  }
+  if (result.failed || !result.response.ok || result.badBody) {
+    return { fallback: true };
+  }
+  return readIdeaReply(result.data?.choices?.[0]?.message?.content, stepsSoFar);
 }
 
 export const SEARCH_NEEDS_CREDIT = "Web search needs credit on your OpenRouter account. Untick Search the web to keep chatting for free.";

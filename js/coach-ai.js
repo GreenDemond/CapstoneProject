@@ -3,7 +3,7 @@
 import { getAiSettings } from "./settings.js";
 import { inUseHelper, isReady } from "./logic/ai-services.js";
 import { readKey } from "./keystore.js";
-import { askMove } from "./ai-direct.js";
+import { askMove, askIdea } from "./ai-direct.js";
 
 // The helper in use when it is ready, else null.
 export function coachHelper() {
@@ -24,4 +24,17 @@ export async function runCoachMove(request, signal) {
     return { aborted: true };
   }
   return askMove(helper, key, request, signal);
+}
+
+// One idea for the next step. Same rules as runCoachMove.
+export async function runIdea(request, signal) {
+  const helper = coachHelper();
+  const key = helper ? await readKey(helper.id) : null;
+  if (!helper || !key) {
+    return { fallback: true };
+  }
+  if (signal?.aborted) {
+    return { aborted: true };
+  }
+  return askIdea(helper, key, request, signal);
 }

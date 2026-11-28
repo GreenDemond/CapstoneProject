@@ -27,8 +27,11 @@ import {
   OWN_DONE_LABEL,
   OWN_LEAVE_LABEL,
 } from "../logic/own-steps.js";
+import { coachHelper, runIdea } from "../coach-ai.js";
+import { IDEA_BUTTON, IDEA_THINKING, IDEA_FROM_AI, IDEA_USE, IDEA_NO, IDEA_CALM_LINE, IDEA_NEEDS_TEXT_LINE, placeIdea } from "../logic/coach-move.js";
 import { el, button } from "../ui/dom.js";
 import { fillCheck } from "./step-check.js";
+import { TRUSTED_ADULT_LINE } from "../logic/chat.js";
 import { checkSteps } from "../logic/step-check.js";
 
 const view = document.getElementById("steps-view");
@@ -49,6 +52,13 @@ let fresh = false; // true when the student is writing their own steps from noth
 let pastedText = "";
 let freshDone = null;
 let freshCancel = null;
+// Give me an idea (design/coach-idea.md). Memory only.
+let getIdeaContext = () => ({ assignment: "", kind: null, className: "" });
+let ideaText = ""; // the idea waiting for Use it or No thanks
+let ideaNote = ""; // the calm line, or the thinking line
+let ideaBusy = false;
+let ideaAbort = null;
+let ideaRun = 0;
 
 function fillNote(holder, index) {
   holder.replaceChildren();
@@ -214,6 +224,7 @@ function render() {
     );
   }
   editor.append(extra);
+  editor.append(ideaSection());
 
   checkHolder = el("div", undefined, { class: "steps-check", id: "editor-check", role: "status", "aria-live": "polite" });
   refreshCheck();
@@ -235,6 +246,97 @@ function render() {
     focusTarget = null;
     target.focus();
   }
+}
+
+function resetIdea() {
+  ideaRun += 1;
+  ideaAbort?.abort();
+  ideaAbort = null;
+  ideaText = "";
+  ideaNote = "";
+  ideaBusy = false;
+}
+
+async function giveIdea() {
+  if (ideaBusy) {
+    return;
+  }
+  const context = getIdeaContext();
+  ideaText = "";
+  ideaNote = "";
+  if (String(context.assignment ?? "").trim() === "") {
+    ideaNote = IDEA_NEEDS_TEXT_LINE;
+    focusTarget = "#idea-status";
+    render();
+    return;
+  }
+  ideaBusy = true;
+  ideaNote = IDEA_THINKING;
+  const run = ideaRun;
+  const abort = new AbortController();
+  ideaAbort = abort;
+  focusTarget = "#idea-status";
+  render();
+  const result = coachHelper() ? await runIdea({ kind: context.kind, assignment: context.assignment, className: context.className, stepsSoFar: cleanSteps(draft) }, abort.signal) : { fallback: true };
+  if (run !== ideaRun || result.aborted) {
+    return;
+  }
+  ideaBusy = false;
+  ideaAbort = null;
+  if (result.idea) {
+    ideaText = result.idea;
+    ideaNote = "";
+  } else if (result.trustedAdult) {
+    ideaNote = TRUSTED_ADULT_LINE;
+  } else {
+    ideaNote = IDEA_CALM_LINE;
+  }
+  focusTarget = "#idea-status";
+  render();
+}
+
+function useIdea() {
+  const placed = placeIdea(draft, ideaText, MAX_STEPS);
+  if (placed.index === -1) {
+    ideaNote = "Your list is full, so there is no room for this one.";
+    ideaText = "";
+    focusTarget = "#idea-status";
+  } else {
+    draft = placed.draft;
+    ideaText = "";
+    ideaNote = "";
+    focusTarget = `[data-name="text-${placed.index + 1}"]`;
+  }
+  render();
+}
+
+// The idea card: the button, what is sent, and the one idea with Use it / No thanks.
+function ideaSection() {
+  const wrap = el("div", undefined, { class: "idea" });
+  const helper = coachHelper();
+  if (ideaText === "" && !ideaBusy) {
+    const ask = button(IDEA_BUTTON, giveIdea);
+    ask.id = "idea-ask";
+    wrap.append(ask);
+    if (helper) {
+      wrap.append(el("p", `The assignment, the kind of work, the class and your steps so far are sent to ${helper.label}.`, { class: "hint" }));
+    }
+  }
+  const status = el("p", undefined, { class: "gentle", id: "idea-status", tabindex: "-1", role: "status" });
+  if (ideaText !== "") {
+    status.append(el("span", `${IDEA_FROM_AI} `), el("strong", ideaText));
+  } else {
+    status.textContent = ideaNote;
+  }
+  wrap.append(status);
+  if (ideaText !== "") {
+    wrap.append(button(IDEA_USE, useIdea, "small"), button(IDEA_NO, () => {
+      ideaText = "";
+      focusTarget = "#idea-ask";
+      render();
+    }, "small"));
+  }
+  return wrap;
 }
 
 function finishEditing() {
@@ -261,6 +363,7 @@ function leaveEditor() {
 
 // Shows the normal steps view again. Safe to call when the editor is not open.
 export function closeEditor() {
+  resetIdea();
   const wasOpen = !editor.hidden;
   editor.hidden = true;
   editor.replaceChildren();
@@ -275,6 +378,7 @@ export function closeEditor() {
 }
 
 function openEditor() {
+  resetIdea();
   draft = getSteps().slice();
   dismissed = new Set();
   tipsOpen = false;
@@ -293,6 +397,7 @@ export function freshEditorOpen() {
 
 // Opens the editor with one empty box, to write steps from nothing. text is the assignment (may be empty).
 export function openFreshEditor(text, startDraft, done, cancel) {
+  resetIdea();
   draft = startDraft.slice();
   dismissed = new Set();
   tipsOpen = false;
@@ -309,7 +414,10 @@ export function openFreshEditor(text, startDraft, done, cancel) {
 }
 
 // getStepList returns the steps now on screen; getRequirementLines the assignment's lines; done receives the cleaned edited list.
-export function initStepsEditor(getStepList, getRequirementLines, done) {
+export function initStepsEditor(getStepList, getRequirementLines, done, getContext) {
+  if (getContext) {
+    getIdeaContext = getContext;
+  }
   getSteps = getStepList;
   getRequirements = getRequirementLines;
   onDone = done;

@@ -18,6 +18,7 @@ import { currentIndex, allDone } from "../logic/work.js";
 import { inUseHelper, usableServices, pasteStatus, isReady, effortRefusedLine } from "../logic/ai-services.js";
 import { readKey } from "../keystore.js";
 import { askService } from "../ai-direct.js";
+import { coachHelper } from "../coach-ai.js";
 import { initSettings, getAiSettings, onAiChange, setChosenHelper } from "../settings.js";
 import { showScreen, currentScreenName, openStepsPreview, setStepsPreviewOpen, registerOnLeaveHome } from "../ui/screens.js";
 import { where } from "../ui/helpers.js";
@@ -242,6 +243,7 @@ initStepsEditor(
     renderSteps(edited.length);
     stepsList.focus();
   },
+  () => ({ assignment: textBox.value, kind: chosenKind, className: classInput.value }),
 );
 
 checkButton.addEventListener("click", () => {
@@ -257,9 +259,11 @@ const aiBox = document.getElementById("ai-box");
 // The top line must stay true: the text leaves this device only when the AI tick box is on.
 const pasteHint = document.getElementById("paste-hint");
 function refreshPasteHint() {
-  pasteHint.textContent = aiHelperToUse()
+  const base = aiHelperToUse()
     ? "Paste the instructions or what you have to do. This stays on your device, except when you use the AI helper below."
     : "Paste the instructions or what you have to do. This stays on your device.";
+  // Buttons later on (such as Give me an idea) can ask the AI too; each one says what it sends.
+  pasteHint.textContent = coachHelper() ? `${base} A button that asks the AI says what it sends.` : base;
 }
 
 const aiUse = document.getElementById("ai-use");
