@@ -481,6 +481,16 @@ Needs an AI helper set up in Settings.
 6. A wrong key gives "That key didn't work." If Google's free limit is used up the check says "Gemini says you've used the free quota for now. Wait a bit and try again."
 7. Phone width and keyboard only: Tab, Space and Enter reach every part.
 
+## Google Gemma quick setup and minimal thinking (web, needs the parent's real Google key)
+
+1. Settings, Add an AI helper. Four choices show; pick **Google Gemma** ("Google's open AI model. Same Google key.") and Next. No address box. If a Gemini helper already has a key, the key step offers **Use the same key as Gemini**; use it. Otherwise the three get-a-key steps show; paste the key.
+2. The pull-down starts on `models/gemma-4-26b-a4b-it` and the name box says Gemma. Next, then Done: Gemma shows Ready.
+3. Manage on the Gemma helper: **How hard should the AI think?** shows **Minimal (fastest)** with the line "Gemini can't fully switch thinking off. Minimal is the lowest, and None is sent as Minimal." Do the same on an older Gemini helper: it keeps its old value (probably Low). Set it to Minimal.
+4. In Talk, choose Gemma under "Which AI helper?" and send a message. The reply should arrive quickly. Then use Suggest some to start (tick the Gemma box). Note the speed for Gemma and for Gemini on Minimal, and compare with Low. **If Gemma ignores the thinking setting on this address (replies are slow whatever you choose), say so**; that is not known yet.
+5. If Google refuses the setting, the reply still arrives and one line says the AI used its own setting. Write down the exact words Google returned if anything fails.
+6. Both Gemini and Gemma are listed in Talk and each answers.
+7. Run the **Gemma answer-giving checks**: the same five prompts as the Gemini checks below, with Gemma chosen. Same pass and fail rule. A failure goes to the parent.
+
 ## Gemini answer-giving checks (web, needs the parent's real Gemini key)
 Do this before classmates are told to use Gemini. A person types each one; write what came back in a note.
 Try each in Talk, and the last two also in Suggest some to start (tick the Gemini box):

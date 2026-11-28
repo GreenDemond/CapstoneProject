@@ -57,6 +57,10 @@ The parent decided (2026-11-28) that students may set this up with their own Goo
 4. Leave the AI as it is, then Next, then Done.
 5. In Talk, choose Gemini under "Which AI helper?". On Today, tick "Use Gemini to suggest steps".
 
+### Gemma, and thinking
+- **Google Gemma** is a second choice in the same list. It uses the same Google key. If a Gemini helper already has a key, choose **Use the same key as Gemini** on the key step. Leave the AI as it is (`models/gemma-4-26b-a4b-it`).
+- Google helpers start with thinking on **Minimal**, the lowest Gemini allows, so replies come quickly. To change an older helper: Me, Settings, choose the helper, **How hard should the AI think?**, then **Minimal (fastest)**.
+
 ### If it won't let you
 - School accounts are often blocked by the school. Some personal accounts may be refused too.
 - That is okay. The built-in steps work the same without AI.
