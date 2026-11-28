@@ -133,3 +133,47 @@ test("the raw reply is shown whole up to about 3,000 characters, then cut with (
   assert.equal(MAX_SHOWN_REPLY, 3000);
   assert.match(NOT_PROCESS_LINE, /weren't steps you can do/);
 });
+
+// ---- what askService hands to the screen ----
+import { afterEach } from "node:test";
+import { askService } from "../../js/ai-direct.js";
+
+const realFetch = globalThis.fetch;
+afterEach(() => {
+  globalThis.fetch = realFetch;
+});
+const answer = (content, status = 200) => {
+  globalThis.fetch = async () => new Response(JSON.stringify(status === 200 ? { choices: [{ message: { content } }] } : { error: { message: "x" } }), { status, headers: { "content-type": "application/json" } });
+};
+const service = { id: "s", url: "https://h.example.com/v1/chat/completions", model: "m", effort: "low" };
+const ask = () => askService(service, "k-12345678", { text: "Write an essay on owls", kind: "essay", count: 3 });
+
+test("askService: a reply that fails the check returns the line plus the raw reply and the reason", async () => {
+  const raw = "Owls are nocturnal birds <b>of prey</b>.\nThey hunt at night.";
+  answer(raw);
+  const result = await ask();
+  assert.equal(result.error, NOT_PROCESS_LINE);
+  assert.deepEqual(result.rejected, { text: raw, cut: false, reason: `Line 1 didn't start with a doing word: "Owls are nocturnal birds <b>of prey</b>."` });
+});
+
+test("askService: a long rejected reply is cut at 3,000 characters", async () => {
+  answer(`Owls ${"x".repeat(5000)}`);
+  const result = await ask();
+  assert.equal(result.rejected.cut, true);
+  assert.equal(result.rejected.text.length, 3000);
+});
+
+test("askService: accepted steps, the trusted-adult signal, nothing, and a failed request carry no raw reply", async () => {
+  answer("Read the prompt\nOutline three points\nWrite the first paragraph");
+  assert.equal((await ask()).rejected, undefined);
+  answer("TRUSTED_ADULT");
+  const adult = await ask();
+  assert.deepEqual(adult, { trustedAdult: true });
+  answer("Here are the steps:");
+  const nothing = await ask();
+  assert.equal(nothing.rejected, undefined);
+  answer("", 503);
+  const failed = await ask();
+  assert.equal(failed.rejected, undefined);
+  assert.equal(failed.status, 503);
+});

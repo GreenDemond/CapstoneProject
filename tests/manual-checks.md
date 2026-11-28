@@ -616,3 +616,9 @@ No AI is involved in this version (the AI reply is not built), so there is no an
 7. Save a copy: the file holds the two boxes but no switch. Load a copy on a clean browser: the boxes are filled and the switch is OFF; the Load screen lists "My notes about how I work". Delete everything: the boxes are empty and the switch off.
 8. Browser spec: `tests/browser/about-how-i-work.spec.js` (written, not run).
 9. Before and after on fixed chats (the parent wants prompts measured, not guessed): send the same three chats with the note off and on, and compare the replies by eye.
+
+## What the AI said, when steps are left out (web, needs the parent's real Gemma or Gemini key)
+1. Paste an assignment, pick a kind, press Suggest some to start with the Gemma helper chosen. Try it several times; count how many fall back to the starter steps (the parent's nice-to-have report).
+2. When the line "The AI's suggestions weren't steps you can do, so I left them out. Here are the starter steps instead." shows, under it is a closed **What the AI said**. Open it (mouse, or Tab then Enter). It shows the reason (for example `Line 2 didn't start with a doing word: "..."`), the AI's reply as plain text, and "This is shown so you can see why the steps were left out. It was not used as steps." There is no button to use or copy it as steps.
+3. Send back to the agent the reason line and the reply text (never the key). If a reply that looks like real steps was left out, that tells the agent which shape to teach the reader.
+4. Steps that were accepted show no such view. Choose a kind or leave the screen: the view is gone. Browser spec: `tests/browser/rejected-steps-view.spec.js` (written, not run).

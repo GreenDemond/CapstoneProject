@@ -19,6 +19,7 @@ import { inUseHelper, usableServices, pasteStatus, isReady, effortRefusedLine } 
 import { readKey } from "../keystore.js";
 import { askService } from "../ai-direct.js";
 import { setTextWithSaid } from "../ui/service-said.js";
+import { rejectedNode, clearRejected } from "../ui/rejected-steps.js";
 import { hasOtherReady } from "../logic/service-failure.js";
 import { coachHelper } from "../coach-ai.js";
 import { initSettings, getAiSettings, onAiChange, setChosenHelper } from "../settings.js";
@@ -374,6 +375,9 @@ async function suggestWithChosenService(text) {
   } else {
     allSteps = starterStepsFor(chosenKind, cleanPastedText(text));
     setTextWithSaid(message, `${result.error} Here are the starter steps instead.`, result);
+    if (result.rejected) {
+      message.append(rejectedNode(result.rejected)); // information only: never offered as steps (rule 1)
+    }
   }
   stepsHeading.textContent = STARTER_STEPS_HEADING;
   ready.textContent = "";
@@ -483,6 +487,7 @@ function refreshThoughts() {
 
 export function refreshHome() {
   effortLineShown = false;
+  clearRejected(message);
   const saved = loadWork();
   const live = saved.work && !allDone(saved.work) ? saved : null;
   const everythingDone = live === null && (justFinished || (saved.work !== null && allDone(saved.work)));
@@ -544,7 +549,10 @@ export function afterWorkClosed(finished = false) {
 
 // Settings: the AI helpers screens live in js/settings.js. The paste screen follows them.
 export function initHome() {
-  registerOnLeaveHome(() => suggestAbort?.abort());
+  registerOnLeaveHome(() => {
+    suggestAbort?.abort();
+    clearRejected(message);
+  });
   initSettings({ screen: document.getElementById("settings-screen"), showScreen, openButton: document.getElementById("open-settings") });
   onAiChange(refreshAiStatus);
   refreshAiStatus();

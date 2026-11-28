@@ -1151,3 +1151,21 @@ body.has-tabs input, body.has-tabs textarea, body.has-tabs select, body.has-tabs
   margin: 0.25rem 0;
   overflow-wrap: anywhere;
 }
+
+/* The quiet "What the AI said" view under the left-out-steps line (design/rejected-steps-view.md). */
+.rejected-steps {
+  margin-top: 0.5rem;
+  font-size: 0.9em;
+}
+.rejected-steps summary {
+  cursor: pointer;
+}
+.rejected-steps .rejected-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0.25rem 0;
+  font-family: inherit;
+}
+.rejected-steps .rejected-why {
+  margin: 0.25rem 0;
+}
