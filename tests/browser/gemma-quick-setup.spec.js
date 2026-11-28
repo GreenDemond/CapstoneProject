@@ -129,7 +129,7 @@ test("Gemma: Gemini and Gemma coexist, the key can be reused, and Talk lists bot
   expect(await page.content()).not.toContain(KEY);
 });
 
-test("Gemma: the same AI twice at Google is refused, and a hand-typed Google address still starts on Gemini", async ({ page }) => {
+test("Gemma: the same AI twice at Google is refused, and a hand-typed Google address also starts on Gemma (changed 2026-11-28)", async ({ page }) => {
   await standIn(page, GOOGLE);
   await openSettings(page);
   await choose(page, "Gemma");
@@ -148,7 +148,7 @@ test("Gemma: the same AI twice at Google is refused, and a hand-typed Google add
   await page.getByLabel("Its web address").fill("https://generativelanguage.googleapis.com/v1beta/openai");
   await nextButton(page).click();
   await page.getByRole("button", { name: "Use the same key as Gemma" }).click();
-  await expect(page.getByLabel("Pick an AI")).toHaveValue("models/gemini-flash-lite-latest");
+  await expect(page.getByLabel("Pick an AI")).toHaveValue("models/gemma-4-26b-a4b-it");
 });
 
 test("Gemma: Back and forth between Gemini and Gemma changes the automatic name and the AI", async ({ page }) => {
@@ -212,5 +212,22 @@ test("Gemma: Manage shows Minimal and the hint", async ({ page }) => {
   await finish(page);
   await page.getByRole("button", { name: /^Manage/ }).click();
   await expect(page.getByLabel("How hard should the AI think?")).toHaveValue("minimal");
+  await expect(page.getByText("Minimal asks Gemma to keep thinking off. None is sent as Minimal.")).toBeVisible();
+  await expect(page.getByText("can't fully switch thinking off")).toHaveCount(0);
+});
+
+test("Gemma is listed before Gemini, and a Gemini helper's Manage note still says it can't switch thinking off", async ({ page }) => {
+  await standIn(page, GOOGLE);
+  await openSettings(page);
+  await page.getByRole("button", { name: "Add an AI helper" }).click();
+  const titles = await page.locator("fieldset.choices label").allTextContents();
+  const order = titles.map((t) => (/Gemma/.test(t) ? "Gemma" : /Gemini/.test(t) ? "Gemini" : "other"));
+  expect(order.indexOf("Gemma")).toBeGreaterThanOrEqual(0);
+  expect(order.indexOf("Gemma")).toBeLessThan(order.indexOf("Gemini"));
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await choose(page, "Gemini");
+  await finish(page);
+  await page.getByRole("button", { name: /^Manage/ }).click();
   await expect(page.getByText("Gemini can't fully switch thinking off. Minimal is the lowest, and None is sent as Minimal.")).toBeVisible();
 });

@@ -1,5 +1,5 @@
 // The rules behind the AI helpers screens (design/settings-ux.md v2). No screen or network code here.
-import { chatAddress, isReady, OPENROUTER_DEFAULT_MODEL, GOOGLE_DEFAULT_MODEL, GOOGLE_GEMMA_DEFAULT_MODEL, GOOGLE_HOST, hostOf, nameTaken, MAX_LABEL, NAME_TAKEN } from "./ai-services.js";
+import { chatAddress, isReady, OPENROUTER_DEFAULT_MODEL, GOOGLE_DEFAULT_MODEL, GOOGLE_GEMINI_MODEL, GOOGLE_HOST, hostOf, nameTaken, MAX_LABEL, NAME_TAKEN } from "./ai-services.js";
 
 export const OPENROUTER_BASE = "https://openrouter.ai/api/v1";
 export const GOOGLE_BASE = "https://generativelanguage.googleapis.com/v1beta/openai";
@@ -27,7 +27,19 @@ export const GEMINI_LINK_HINT = "Opens Google's site in a new tab.";
 export const GEMINI_RENAMED = "Buttons may be named differently.";
 export const GEMINI_BLOCKED = "If Google says no, that's okay. The built-in steps work the same.";
 export const GEMINI_PRIVACY = "What you type goes to Google. Don't type your name or private things. Check Google's terms.";
-export const GOOGLE_EFFORT_HINT = "Gemini can't fully switch thinking off. Minimal is the lowest, and None is sent as Minimal.";
+// The note under "How hard should the AI think?" for a Google helper. Only a Gemini model gets the
+// "can't switch thinking off" words; Google's Gemma page says Minimal turns Gemma's thinking off, but that is
+// documented for the native API only, so the Gemma line says only what Minimal asks for.
+export function googleEffortHint(model) {
+  const name = typeof model === "string" ? model.toLowerCase().replace(/^models\//, "") : "";
+  if (name.startsWith("gemini")) {
+    return "Gemini can't fully switch thinking off. Minimal is the lowest, and None is sent as Minimal.";
+  }
+  if (name.startsWith("gemma")) {
+    return "Minimal asks Gemma to keep thinking off. None is sent as Minimal.";
+  }
+  return "Minimal is the lowest setting Google offers, and None is sent as Minimal.";
+}
 export const GOOGLE_BUSY = "Gemini says you've used the free quota for now. Wait a bit and try again.";
 
 export function isGoogle(chatUrl) {
@@ -125,8 +137,8 @@ export function orderModels(ids, preselected) {
   return preselected ? [preselected, ...rest] : rest;
 }
 
-// provider is the quick setup the student chose ("gemma" starts on the Gemma model; a hand-typed Google address, and
-// the Gemini quick setup, start on the Gemini one).
+// provider is the quick setup the student chose ("google" is the Gemini quick setup and starts on the Gemini model;
+// the Gemma quick setup and a hand-typed Google address start on the Gemma one).
 export function defaultModel(chatUrl, ids, current, provider = "") {
   if (current) {
     return current;
@@ -135,7 +147,7 @@ export function defaultModel(chatUrl, ids, current, provider = "") {
     return OPENROUTER_DEFAULT_MODEL;
   }
   if (hostOf(chatUrl) === GOOGLE_HOST) {
-    return provider === "gemma" ? GOOGLE_GEMMA_DEFAULT_MODEL : GOOGLE_DEFAULT_MODEL;
+    return provider === "google" ? GOOGLE_GEMINI_MODEL : GOOGLE_DEFAULT_MODEL;
   }
   return ids.length === 1 ? ids[0] : "";
 }

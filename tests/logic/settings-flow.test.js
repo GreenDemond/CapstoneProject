@@ -21,8 +21,9 @@ import {
   GEMMA_NAME,
   isGooglePreset,
   presetName,
+  googleEffortHint,
 } from "../../js/logic/settings-flow.js";
-import { addService, normalizeServices, readModelIds, inUseHelper, modelTaken, GOOGLE_GEMMA_DEFAULT_MODEL } from "../../js/logic/ai-services.js";
+import { addService, normalizeServices, readModelIds, inUseHelper, modelTaken, GOOGLE_DEFAULT_MODEL, GOOGLE_GEMINI_MODEL } from "../../js/logic/ai-services.js";
 
 const ready = { id: "a", label: "A", url: "https://a.example.com/v1/chat/completions", model: "m", keyReady: true, checked: true };
 
@@ -77,9 +78,9 @@ test("the AI pull-down starts with the preselected one, then A to Z, without rep
   assert.deepEqual(orderModels(["b", "a"], ""), ["a", "b"]);
 });
 
-test("Google starts on models/gemini-flash-lite-latest, listed or not, once; others unchanged", () => {
+test("Google starts on models/gemma-4-26b-a4b-it, listed or not, once; others unchanged", () => {
   const g = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-  const d = "models/gemini-flash-lite-latest";
+  const d = "models/gemma-4-26b-a4b-it";
   assert.equal(defaultModel(g, ["models/a", "models/b"], ""), d);
   assert.equal(defaultModel(g, [], "models/mine"), "models/mine");
   assert.equal(defaultModel("https://openrouter.ai/api/v1/chat/completions", [], ""), "openrouter/free");
@@ -157,9 +158,9 @@ test("Google Gemini needs no typed address and ends up the same as adding the ad
   assert.equal(isGoogle(checked.url), true);
   assert.equal(isGoogle("https://openrouter.ai/api/v1/chat/completions"), false);
   assert.equal(checkService("other", GOOGLE_BASE).url, checked.url);
-  assert.equal(defaultModel(checked.url, [], ""), "models/gemini-flash-lite-latest");
-  const quick = addService([], { label: GEMINI_NAME, url: checked.url, model: defaultModel(checked.url, [], ""), keyHint: "1234", keyReady: true });
-  const byHand = addService([], { label: "Gemini", url: GOOGLE_BASE, model: "", keyHint: "1234", keyReady: true });
+  assert.equal(defaultModel(checked.url, [], "", "google"), "models/gemini-flash-lite-latest");
+  const quick = addService([], { label: GEMINI_NAME, url: checked.url, model: defaultModel(checked.url, [], "", "google"), keyHint: "1234", keyReady: true });
+  const byHand = addService([], { label: "Gemini", url: GOOGLE_BASE, model: "models/gemini-flash-lite-latest", keyHint: "1234", keyReady: true });
   assert.equal(quick.error, null);
   const { id: quickId, ...quickFields } = quick.list[0];
   const { id: handId, ...handFields } = byHand.list[0];
@@ -181,12 +182,14 @@ test("Google Gemma needs no typed address and ends up the same as adding it by h
   const checked = checkService("gemma", "ignored");
   assert.equal(checked.ok, true);
   assert.equal(checked.url, checkService("google", "").url);
-  assert.equal(GOOGLE_GEMMA_DEFAULT_MODEL, "models/gemma-4-26b-a4b-it");
+  assert.equal(GOOGLE_DEFAULT_MODEL, "models/gemma-4-26b-a4b-it");
+  assert.equal(GOOGLE_GEMINI_MODEL, "models/gemini-flash-lite-latest");
   assert.equal(defaultModel(checked.url, [], "", "gemma"), "models/gemma-4-26b-a4b-it");
-  // The Gemini quick setup and a hand-typed Google address still start on the Gemini model.
+  // Changed on purpose (parent's call 2026-11-28): a hand-typed Google address now starts on Gemma too.
+  // Only the Gemini quick setup starts on the Gemini model.
   assert.equal(defaultModel(checked.url, [], "", "google"), "models/gemini-flash-lite-latest");
-  assert.equal(defaultModel(checked.url, [], "", "other"), "models/gemini-flash-lite-latest");
-  assert.equal(defaultModel(checked.url, [], ""), "models/gemini-flash-lite-latest");
+  assert.equal(defaultModel(checked.url, [], "", "other"), "models/gemma-4-26b-a4b-it");
+  assert.equal(defaultModel(checked.url, [], ""), "models/gemma-4-26b-a4b-it");
   // A model already chosen is kept.
   assert.equal(defaultModel(checked.url, [], "models/gemma-4-31b-it", "gemma"), "models/gemma-4-31b-it");
   assert.equal(GEMMA_NAME, "Gemma");
@@ -210,7 +213,7 @@ test("Google Gemma needs no typed address and ends up the same as adding it by h
 
 test("a Gemini helper and a Gemma helper can coexist; the same address and AI is refused", () => {
   const url = checkService("google", "").url;
-  const gemini = addService([], { label: "Gemini", url, model: defaultModel(url, [], ""), keyReady: true });
+  const gemini = addService([], { label: "Gemini", url, model: defaultModel(url, [], "", "google"), keyReady: true });
   const both = addService(gemini.list, { label: "Gemma", url, model: defaultModel(url, [], "", "gemma"), keyReady: true });
   assert.equal(both.error, null);
   assert.equal(both.list.length, 2);
@@ -222,4 +225,17 @@ test("a Gemini helper and a Gemma helper can coexist; the same address and AI is
   assert.match(addService(both.list, { label: "GEMMA", url, model: "models/gemma-4-31b-it" }).error, /already have a helper called that/);
   // The same key serves both: reuse is by address, which is the same.
   assert.equal(both.list[0].url, both.list[1].url);
+});
+
+test("the Minimal note says Gemini can't switch thinking off only for Gemini models", () => {
+  assert.match(googleEffortHint("models/gemini-flash-lite-latest"), /Gemini can't fully switch thinking off/);
+  assert.match(googleEffortHint("gemini-2.5-flash"), /Gemini can't fully switch thinking off/);
+  for (const model of ["models/gemma-4-26b-a4b-it", "gemma-4-31b-it"]) {
+    assert.equal(googleEffortHint(model), "Minimal asks Gemma to keep thinking off. None is sent as Minimal.");
+    assert.doesNotMatch(googleEffortHint(model), /can't/);
+  }
+  // Unknown or missing model: neutral, no claim about any model.
+  for (const model of ["models/other-x", "", undefined, null, 5]) {
+    assert.doesNotMatch(googleEffortHint(model), /Gemini|Gemma|can't/);
+  }
 });

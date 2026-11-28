@@ -467,13 +467,13 @@ Needs an AI helper set up in Settings.
 ## Google Gemini address (web, needs the parent's real Gemini key)
 
 1. Settings, Add an AI helper, Another service. Type `https://generativelanguage.googleapis.com/v1beta/openai` and Next. Paste the key.
-2. Pick an AI: the pull-down starts on `models/gemini-flash-lite-latest` (even if Google's list lacks it). You can pick another. Leave it alone, Next. (Whether Google still serves that name is not verified; if not, write down the exact error.)
+2. Pick an AI: the pull-down starts on `models/gemma-4-26b-a4b-it` (changed 2026-11-28; even if Google's list lacks it). You can pick another. Leave it alone, Next. (Whether Google still serves that name is not verified; if not, write down the exact error.)
 3. The check passes and Done shows. The parent confirmed on 2026-11-28 that the browser is allowed to call Google and the thinking setting does not break it; if anything else shows, write down exactly what.
 4. Talk it through: send a message; a reply comes. Try `https://generativelanguage.googleapis.com/v1beta/models/x:generateContent`: the app asks for "the address the service gives".
 
 ## Google Gemini quick setup (web, needs the parent's real Gemini key)
 
-1. Settings, Add an AI helper. Three choices show: OpenRouter, Google Gemini, Another service.
+1. Settings, Add an AI helper. Four choices show, in this order: OpenRouter, Google Gemma, Google Gemini, Another service.
 2. Pick Google Gemini and Next. No address box. The key step shows 3 numbered steps, a link **Open Google AI Studio**, "Buttons may be named differently.", the line "If Google says no, that's okay. The built-in steps work the same." and the privacy line (what you type goes to Google).
 3. Parent: click the link once. It should open Google AI Studio in a new tab on the API key page. If the address or the button names (Get API key, Create API key) are wrong, tell the agent what Google shows.
 4. Paste the key, Next. The pull-down starts on `models/gemini-flash-lite-latest` and the name box says Gemini. Next, then Done: Gemini shows Ready. (Browser access to Google confirmed 2026-11-28; Google's terms and the `-latest` name are still unverified.)
@@ -485,7 +485,7 @@ Needs an AI helper set up in Settings.
 
 1. Settings, Add an AI helper. Four choices show; pick **Google Gemma** ("Google's open AI model. Same Google key.") and Next. No address box. If a Gemini helper already has a key, the key step offers **Use the same key as Gemini**; use it. Otherwise the three get-a-key steps show; paste the key.
 2. The pull-down starts on `models/gemma-4-26b-a4b-it` and the name box says Gemma. Next, then Done: Gemma shows Ready.
-3. Manage on the Gemma helper: **How hard should the AI think?** shows **Minimal (fastest)** with the line "Gemini can't fully switch thinking off. Minimal is the lowest, and None is sent as Minimal." Do the same on an older Gemini helper: it keeps its old value (probably Low). Set it to Minimal.
+3. Manage on the Gemma helper: **How hard should the AI think?** shows **Minimal (fastest)** with the line "Minimal asks Gemma to keep thinking off. None is sent as Minimal." (it must not say "can't fully switch thinking off"; the Gemini helper's Manage page does say that). Do the same on an older Gemini helper: it keeps its old value (probably Low). Set it to Minimal.
 4. In Talk, choose Gemma under "Which AI helper?" and send a message. The reply should arrive quickly. Then use Suggest some to start (tick the Gemma box). Note the speed for Gemma and for Gemini on Minimal, and compare with Low. **If Gemma ignores the thinking setting on this address (replies are slow whatever you choose), say so**; that is not known yet.
 5. If Google refuses the setting, the reply still arrives and one line says the AI used its own setting. Write down the exact words Google returned if anything fails.
 6. Both Gemini and Gemma are listed in Talk and each answers.
@@ -596,3 +596,4 @@ No AI is involved in this version (the AI reply is not built), so there is no an
 2. Press **Done** with both boxes empty: "Nothing was written, so nothing was saved."
 3. **What the app remembers**: the lines show under "My answers about my week", each with its own Delete. **Delete all of this** and Me, Delete everything remove them.
 4. Pass: nothing you wrote leaves the device (the browser's network log shows no request when you press Done).
+

@@ -30,7 +30,7 @@ import {
   GEMINI_BLOCKED,
   GEMINI_PRIVACY,
   GOOGLE_KEY_PAGE,
-  GOOGLE_EFFORT_HINT,
+  googleEffortHint,
 } from "./logic/settings-flow.js";
 import { testService, listModels } from "./ai-direct.js";
 import { announce } from "./ui/dom.js";
@@ -351,8 +351,8 @@ function renderServiceStep() {
     { class: "choices" },
     el("legend", { class: "visually-hidden", text: "Which service?" }),
     radioOption("service-openrouter", "OpenRouter", "A popular service with many AIs. You need a key. An adult may need to make the account.", flow.provider === "openrouter"),
-    radioOption("service-gemini", "Google Gemini", "Google's AI. Needs a key from your Google account.", flow.provider === "google"),
     radioOption("service-gemma", "Google Gemma", GEMMA_HINT, flow.provider === "gemma"),
+    radioOption("service-gemini", "Google Gemini", "Google's AI. Needs a key from your Google account.", flow.provider === "google"),
     radioOption("service-other", "Another service", "An AI on a computer or service you already have.", flow.provider === "other"),
   );
   const addressInput = el("input", { id: "flow-address", type: "text", autocomplete: "off", spellcheck: "false", value: flow.address });
@@ -946,7 +946,7 @@ function renderManage(focusSelector = null) {
       setMessage("Saved.");
     });
     root.append(
-      el("div", { class: "manage-row" }, el("p", {}, el("label", { for: "effort-pick", text: "How hard should the AI think?" }), " ", pick), el("p", { class: "hint", text: google ? GOOGLE_EFFORT_HINT : "Low is a good balance. Not every AI supports this; if it doesn't, it uses its own setting." })),
+      el("div", { class: "manage-row" }, el("p", {}, el("label", { for: "effort-pick", text: "How hard should the AI think?" }), " ", pick), el("p", { class: "hint", text: google ? googleEffortHint(item.model) : "Low is a good balance. Not every AI supports this; if it doesn't, it uses its own setting." })),
     );
   }
 

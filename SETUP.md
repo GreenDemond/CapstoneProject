@@ -52,14 +52,14 @@ The parent decided (2026-11-28) that students may set this up with their own Goo
 
 ### Quick version
 1. Open the app: Me, Settings, Add an AI helper.
-2. Choose **Google Gemini**, then Next.
+2. Choose **Google Gemma** (first in the list; more turns a day, unconfirmed) or **Google Gemini** (second; smarter, fewer turns a day), then Next. Both use the same Google key.
 3. Follow the steps on screen (the **Open Google AI Studio** link opens Google's site), paste the key, then Next.
 4. Leave the AI as it is, then Next, then Done.
-5. In Talk, choose Gemini under "Which AI helper?". On Today, tick "Use Gemini to suggest steps".
+5. In Talk, choose your helper (for example Gemma or Gemini) under "Which AI helper?". On Today, tick "Use Gemini to suggest steps".
 
 ### Gemma, and thinking
-- **Google Gemma** is a second choice in the same list. It uses the same Google key. If a Gemini helper already has a key, choose **Use the same key as Gemini** on the key step. Leave the AI as it is (`models/gemma-4-26b-a4b-it`).
-- Google helpers start with thinking on **Minimal**, the lowest Gemini allows, so replies come quickly. To change an older helper: Me, Settings, choose the helper, **How hard should the AI think?**, then **Minimal (fastest)**.
+- **Google Gemma** is the first choice in the list and **Google Gemini** the second. Both use the same Google key. If one already has a key, choose **Use the same key as ...** on the key step. Leave the AI as it is (Gemma starts on `models/gemma-4-26b-a4b-it`, Gemini on `models/gemini-flash-lite-latest`). A hand-typed Google address under Another service also starts on Gemma.
+- Google helpers start with thinking on **Minimal**, the lowest Google allows, so replies come quickly. To change an older helper: Me, Settings, choose the helper, **How hard should the AI think?**, then **Minimal (fastest)**.
 
 ### If it won't let you
 - School accounts are often blocked by the school. Some personal accounts may be refused too.

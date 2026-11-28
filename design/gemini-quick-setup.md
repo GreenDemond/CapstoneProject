@@ -2,6 +2,8 @@
 
 Basis: design judgment, to be tested. No study is involved. It removes typing a long address and gives plain steps to get a key, which lowers setup effort.
 
+> **Update 2026-11-28:** Gemini is now the *second* Google choice; a hand-typed Google address starts on Gemma. The Gemini quick setup still starts on `models/gemini-flash-lite-latest`. See `design/gemma-quick-setup.md`.
+
 ## What the student sees
 
 1. Settings, **Add an AI helper**. The first screen offers three services: OpenRouter, Another service, **Google Gemini**.
