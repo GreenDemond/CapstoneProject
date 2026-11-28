@@ -18,7 +18,7 @@ import { showScreen, setStepsPreviewOpen } from "../ui/screens.js";
 import { LOOKUP_ENABLED } from "../lookup-config.js";
 import { openLookup } from "./lookup.js";
 import { coachHelper, runCoachMove } from "../coach-ai.js";
-import { canAskQuestion, stuckFacts, fallbackLine } from "../logic/coach-move.js";
+import { canAskQuestion, stuckFacts, fallbackLine, followUpFor, FOLLOW_UP_THINKING, FOLLOW_UP_DONE } from "../logic/coach-move.js";
 import { TRUSTED_ADULT_LINE } from "../logic/chat.js";
 import { openChatAboutStep, chatReady } from "./chat.js";
 import { TALK_ABOUT_BUTTON } from "../logic/chat-steps.js";
@@ -46,6 +46,10 @@ let coachLine = ""; // the question, the fixed line, or the trusted-adult line o
 let coachFixed = false; // the fixed line is on screen
 let coachAbort = null;
 let coachRun = 0;
+// The follow-up question after Shorter or Longer (design/coach-setting-follow-up.md). Memory only.
+let followUp = null; // null, or { fixed, line (null while thinking) }
+let followUpAbort = null;
+let followUpRun = 0;
 let parked = [];
 let recalls = [];
 let parkOpen = false;
@@ -98,6 +102,7 @@ function updateRing() {
 
 function startTimer() {
   stopTimer();
+  resetFollowUp();
   timeUp = false;
   askBlock = null;
   blockNote = "";
@@ -212,6 +217,41 @@ export function openWorkScreen(texts, existing = null) {
   workHeading.focus();
 }
 
+function resetFollowUp() {
+  followUpRun += 1;
+  followUpAbort?.abort();
+  followUpAbort = null;
+  followUp = null;
+}
+
+// After Shorter or Longer: one question suggesting the new length. The AI sees only the lengths and how it
+// felt. Any failure, or no AI, shows the fixed line.
+async function startFollowUp(minutes, answer) {
+  resetFollowUp();
+  const plan = followUpFor(minutes, answer);
+  if (plan === null) {
+    return;
+  }
+  if (!coachHelper()) {
+    followUp = { fixed: plan.fixed, line: plan.fixed };
+    return;
+  }
+  followUp = { fixed: plan.fixed, line: null };
+  const run = followUpRun;
+  const abort = new AbortController();
+  followUpAbort = abort;
+  const result = await runCoachMove({ moveKey: "settingFollowUp", facts: plan.facts, source: plan.source, target: plan.target }, abort.signal);
+  if (run !== followUpRun || result.aborted) {
+    return;
+  }
+  followUpAbort = null;
+  // No student words were sent, so a safety word here is not about the student: the fixed line shows.
+  followUp = { fixed: plan.fixed, line: result.line ?? plan.fixed };
+  if (mode === "steps") {
+    renderWork(false);
+  }
+}
+
 function resetCoach() {
   coachRun += 1; // a late reply for the old step is ignored
   coachAbort?.abort();
@@ -289,6 +329,7 @@ function resetAsk() {
 function closeWork() {
   stopTimer();
   resetCoach();
+  resetFollowUp();
   helpCard = null;
   helpNote = "";
   const finished = Boolean(work && allDone(work));
@@ -576,6 +617,9 @@ function answerBlock(answer) {
       blockNote = learned !== null ? `${BLOCK_NOTED} ${learnedLine(learned)}` : BLOCK_NOTED;
     }
   }
+  if (minutes !== null && (answer === "shorter" || answer === "longer")) {
+    startFollowUp(minutes, answer); // sets its state before its first wait; it redraws when the line arrives
+  }
   renderWork(false);
 }
 
@@ -585,7 +629,21 @@ function blockSection() {
     askBlock = null; // too long ago to ask now
   }
   if (askBlock === null) {
-    return blockNote ? el("p", blockNote, { class: "hint", role: "status" }) : null;
+    const note = blockNote ? el("p", blockNote, { class: "hint", role: "status" }) : null;
+    if (followUp === null) {
+      return note;
+    }
+    const wrap = el("div", undefined, { class: "follow-up" });
+    if (note) {
+      wrap.append(note);
+    }
+    const line = el("p", followUp.line ?? FOLLOW_UP_THINKING, { class: "gentle", id: "follow-up-line", role: "status" });
+    wrap.append(line, button(FOLLOW_UP_DONE, () => { resetFollowUp(); renderWork(false); }, "small"));
+    const helper = followUp.line === null ? coachHelper() : null;
+    if (helper) {
+      wrap.append(el("p", `The length you tried and how it felt are sent to ${helper.label}.`, { class: "hint" }));
+    }
+    return wrap;
   }
   const wrap = el("div", undefined, { class: "help-card", role: "group", "aria-label": BLOCK_QUESTION });
   wrap.append(el("p", BLOCK_QUESTION));

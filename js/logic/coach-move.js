@@ -8,6 +8,7 @@ import { containsSignal, SAFETY_WORD } from "./safety.js";
 import { kindLabel, parseSteps, STEP_RULES } from "./step-coach.js";
 import { isProcessStep } from "./chat-steps.js";
 import { SPLIT_QUESTION } from "./step-editor.js";
+import { target as lengthTarget } from "./block-length.js";
 import { normalizeClassLabel } from "./class-label.js";
 
 export const NOTHING_WORD = "NOTHING";
@@ -46,6 +47,17 @@ export const MOVES = {
     maxWords: 20,
     minWord: 5,
     fallback: "What is the very first small thing this step asks you to do?",
+  },
+  settingFollowUp: {
+    rules:
+      "The student tried a work-block length and said it felt too long or too short. Reply with exactly one question, under 15 words, suggesting they try the new length next time. Name only the new length and no other number. Do not mention attention or focus.",
+    ask: "Ask one question.",
+    shape: "question",
+    starts: ["would", "could", "what", "how", "which", "want", "will", "do"],
+    allow: ["would", "could", "you", "like", "try", "next", "time", "minutes", "minute", "block", "length", "want", "will", "the", "for", "how", "what", "about", "new", "this", "that"],
+    maxWords: 15,
+    minWord: 3,
+    fallback: "Want to try {n} minutes next time?",
   },
   splitNudge: {
     rules:
@@ -151,7 +163,7 @@ function wordCount(text) {
 //   { outcome: "trustedAdult" }     the AI said the safety word
 //   { outcome: "fallback", why }    use the move's own fixed line ("empty" or "shape")
 // source: the student's own text the line may borrow words from (with the move's allow list).
-export function checkReply(reply, moveKey, { source = "" } = {}) {
+export function checkReply(reply, moveKey, { source = "", target = null } = {}) {
   const move = MOVES[moveKey];
   if (!move || typeof reply !== "string") {
     return { outcome: "fallback", why: "empty" };
@@ -187,6 +199,9 @@ export function checkReply(reply, moveKey, { source = "" } = {}) {
     return shape;
   }
   if (!usesOnlyWords(text, source, move.allow, move.minWord)) {
+    return shape;
+  }
+  if (moveKey === "settingFollowUp" && !namesOnly(target, text)) {
     return shape;
   }
   return { outcome: "line", text };
@@ -310,4 +325,45 @@ export function canAskNudge({ text, asked, busy = false }) {
 export function nudgeFacts(step) {
   const text = String(step ?? "").replace(/\s+/g, " ").trim().slice(0, STEP_LENGTH);
   return { facts: [factLine(FACT_LABELS.step, text)].filter((line) => line !== null), source: text };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Setting follow-up (C4): after Shorter or Longer on "Did that time feel about right?", one question suggesting
+// the new block length. The AI sees only facts the code builds (the length tried, how it felt, the new length),
+// never a student's words. Without an AI the fixed line shows.
+
+export const FOLLOW_UP_THINKING = "Thinking of a question...";
+export const FOLLOW_UP_DONE = "Got it";
+const SIZE_WORDS = new Set(["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "twenty", "half", "double", "triple", "hour", "hours", "second", "seconds"]);
+
+// "Want to try 25 minutes next time?"
+export function followUpFixed(minutes) {
+  return MOVES.settingFollowUp.fallback.replace("{n}", () => String(minutes));
+}
+
+// The line must name the new length and no other number or size word.
+export function namesOnly(target, line) {
+  const digits = String(line ?? "").match(/\p{N}+/gu) ?? [];
+  if (digits.length !== 1 || digits[0] !== String(target)) {
+    return false;
+  }
+  return !(String(line).toLowerCase().match(/\p{L}+/gu) ?? []).some((word) => SIZE_WORDS.has(word));
+}
+
+// What the follow-up needs for a countdown of `minutes` answered "shorter" or "longer". Null when the answer is
+// about right, is not offered at that length, or has nowhere to go. facts are built here, not from student text.
+export function followUpFor(minutes, answer) {
+  const to = lengthTarget(minutes, answer);
+  if (to === null || (answer !== "shorter" && answer !== "longer")) {
+    return null;
+  }
+  const texts = [`${minutes} minutes`, answer === "shorter" ? "too long" : "too short", `${to} minutes`];
+  const names = ["The block length the student tried", "How it felt", "The new length to try"];
+  return {
+    minutes,
+    target: to,
+    fixed: followUpFixed(to),
+    facts: names.map((name, i) => factLine(name, texts[i])),
+    source: texts.join(" "),
+  };
 }
