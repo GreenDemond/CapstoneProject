@@ -27,8 +27,8 @@ import {
   OWN_DONE_LABEL,
   OWN_LEAVE_LABEL,
 } from "../logic/own-steps.js";
-import { coachHelper, runIdea } from "../coach-ai.js";
-import { IDEA_BUTTON, IDEA_THINKING, IDEA_FROM_AI, IDEA_USE, IDEA_NO, IDEA_CALM_LINE, IDEA_NEEDS_TEXT_LINE, placeIdea } from "../logic/coach-move.js";
+import { coachHelper, runIdea, runCoachMove } from "../coach-ai.js";
+import { NUDGE_ASK_LABEL, nudgeKey, canAskNudge, nudgeFacts, IDEA_BUTTON, IDEA_THINKING, IDEA_FROM_AI, IDEA_USE, IDEA_NO, IDEA_CALM_LINE, IDEA_NEEDS_TEXT_LINE, placeIdea } from "../logic/coach-move.js";
 import { el, button } from "../ui/dom.js";
 import { fillCheck } from "./step-check.js";
 import { TRUSTED_ADULT_LINE } from "../logic/chat.js";
@@ -59,6 +59,62 @@ let ideaNote = ""; // the calm line, or the thinking line
 let ideaBusy = false;
 let ideaAbort = null;
 let ideaRun = 0;
+// Split nudge question (design/coach-split-nudge.md). Memory only, for this visit to the editor.
+let nudgeAsked = new Set(); // step texts (see nudgeKey) already asked about
+let nudgeLines = new Map(); // nudgeKey -> the AI's question, or the trusted-adult line
+let nudgeBusy = false;
+let nudgeAbort = null;
+let nudgeRun = 0;
+let noteHolders = []; // the note holder of each row on screen, by row index
+
+function resetNudge() {
+  nudgeRun += 1;
+  nudgeAbort?.abort();
+  nudgeAbort = null;
+  nudgeAsked = new Set();
+  nudgeLines = new Map();
+  nudgeBusy = false;
+}
+
+function refreshNotes() {
+  noteHolders.forEach((holder, index) => {
+    if (holder.isConnected && index < draft.length) {
+      fillNote(holder, index);
+    }
+  });
+}
+
+// Asks for one short question about a step that may hold two jobs. Only after a tap; one call per step text.
+async function askNudge(index) {
+  const text = draft[index];
+  if (!canAskNudge({ text, asked: nudgeAsked, busy: nudgeBusy })) {
+    return;
+  }
+  const key = nudgeKey(text);
+  nudgeAsked.add(key);
+  nudgeBusy = true;
+  const run = nudgeRun;
+  const abort = new AbortController();
+  nudgeAbort = abort;
+  refreshNotes();
+  noteHolders[index]?.focus(); // the button is gone; keep the keyboard on the note
+  const { facts, source } = nudgeFacts(text);
+  const result = await runCoachMove({ moveKey: "splitNudge", facts, source }, abort.signal);
+  if (run !== nudgeRun || result.aborted) {
+    return;
+  }
+  nudgeBusy = false;
+  nudgeAbort = null;
+  if (result.line) {
+    nudgeLines.set(key, result.line);
+  } else if (result.trustedAdult) {
+    nudgeLines.set(key, TRUSTED_ADULT_LINE);
+  } // NOTHING or a fallback: the fixed line stays
+  refreshNotes();
+  if (document.activeElement === document.body) {
+    noteHolders[index]?.focus();
+  }
+}
 
 function fillNote(holder, index) {
   holder.replaceChildren();
@@ -66,8 +122,15 @@ function fillNote(holder, index) {
   if (note === null || (note.kind === "split" && dismissed.has(draft[index]))) {
     return;
   }
-  holder.append(el("span", note.text), " ");
+  const key = nudgeKey(draft[index]);
+  holder.append(el("span", note.kind === "split" && nudgeLines.has(key) ? nudgeLines.get(key) : note.text), " ");
   if (note.kind === "split") {
+    const helper = coachHelper();
+    if (helper && canAskNudge({ text: draft[index], asked: nudgeAsked, busy: nudgeBusy })) {
+      holder.append(button(`${NUDGE_ASK_LABEL} about step ${index + 1}`, () => askNudge(index), "small"), " ", el("span", `This step is sent to ${helper.label}.`, { class: "hint" }), " ");
+    } else if (nudgeBusy && nudgeAsked.has(key) && !nudgeLines.has(key)) {
+      holder.append(el("span", "Thinking of a question...", { class: "hint" }), " ");
+    }
     holder.append(
       button(`Keep step ${index + 1} as one`, () => {
         dismissed.add(draft[index]);
@@ -93,7 +156,8 @@ function rowFor(index) {
   const row = el("li", undefined, { class: "editor-row" });
   const input = el("input", undefined, { type: "text", "aria-label": `Step ${n}`, maxlength: String(MAX_STEP_LENGTH) });
   input.value = draft[index];
-  const noteHolder = el("p", undefined, { class: "editor-note" });
+  const noteHolder = el("p", undefined, { class: "editor-note", tabindex: "-1" });
+  noteHolders[index] = noteHolder;
   input.addEventListener("input", () => {
     draft = setStepText(draft, index, input.value);
     fillNote(noteHolder, index);
@@ -189,6 +253,7 @@ function render() {
   fillTips(tips, null);
   editor.append(tips);
   const list = el("ol", undefined, { class: "editor-rows" });
+  noteHolders = [];
   draft.forEach((_, index) => list.append(rowFor(index)));
   editor.append(list);
 
@@ -364,6 +429,7 @@ function leaveEditor() {
 // Shows the normal steps view again. Safe to call when the editor is not open.
 export function closeEditor() {
   resetIdea();
+  resetNudge();
   const wasOpen = !editor.hidden;
   editor.hidden = true;
   editor.replaceChildren();
@@ -379,6 +445,7 @@ export function closeEditor() {
 
 function openEditor() {
   resetIdea();
+  resetNudge();
   draft = getSteps().slice();
   dismissed = new Set();
   tipsOpen = false;
@@ -398,6 +465,7 @@ export function freshEditorOpen() {
 // Opens the editor with one empty box, to write steps from nothing. text is the assignment (may be empty).
 export function openFreshEditor(text, startDraft, done, cancel) {
   resetIdea();
+  resetNudge();
   draft = startDraft.slice();
   dismissed = new Set();
   tipsOpen = false;

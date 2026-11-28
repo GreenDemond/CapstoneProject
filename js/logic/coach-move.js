@@ -7,6 +7,7 @@ import { looksFinished } from "./answer-guard.js";
 import { containsSignal, SAFETY_WORD } from "./safety.js";
 import { kindLabel, parseSteps, STEP_RULES } from "./step-coach.js";
 import { isProcessStep } from "./chat-steps.js";
+import { SPLIT_QUESTION } from "./step-editor.js";
 import { normalizeClassLabel } from "./class-label.js";
 
 export const NOTHING_WORD = "NOTHING";
@@ -45,6 +46,17 @@ export const MOVES = {
     maxWords: 20,
     minWord: 5,
     fallback: "What is the very first small thing this step asks you to do?",
+  },
+  splitNudge: {
+    rules:
+      "The student wrote one step that may hold two jobs. Reply with exactly one question, under 15 words, that helps them decide whether to split it. Do not rewrite the step. Do not suggest words for either part.",
+    ask: "Ask one question.",
+    shape: "question",
+    starts: ["is", "does", "do", "would", "could", "can"],
+    allow: ["split", "steps", "jobs", "other", "first", "would", "could", "there", "these", "those", "about", "think", "separate", "together"],
+    maxWords: 15,
+    minWord: 5,
+    fallback: SPLIT_QUESTION, // the web keeps its own fixed line, which says "more than one step"
   },
 };
 
@@ -274,4 +286,28 @@ export function placeIdea(draft, idea, maxSteps) {
     return { draft: draft.slice(), index: -1 };
   }
   return { draft: [...draft, idea.slice(0, STEP_LENGTH)], index: draft.length };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Split nudge (C2): the editor's "This looks like more than one step. Split it?" line may be replaced by the
+// AI's one short question about the step. It is asked only when the student taps, once per step text.
+
+export const NUDGE_ASK_LABEL = "Ask me a question";
+export const NUDGE_MAX_ASKS = 12; // one editing visit; a ceiling against a very long list of steps
+
+// The same words are the same step: case and spacing do not make a new question.
+export function nudgeKey(text) {
+  return String(text ?? "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+// asked: the keys already asked this visit. busy: a call is in flight.
+export function canAskNudge({ text, asked, busy = false }) {
+  const key = nudgeKey(text);
+  return key !== "" && !busy && !asked.has(key) && asked.size < NUDGE_MAX_ASKS;
+}
+
+// The facts for the nudge: only the step (up to 200 characters). Returns { facts, source }.
+export function nudgeFacts(step) {
+  const text = String(step ?? "").replace(/\s+/g, " ").trim().slice(0, STEP_LENGTH);
+  return { facts: [factLine(FACT_LABELS.step, text)].filter((line) => line !== null), source: text };
 }
