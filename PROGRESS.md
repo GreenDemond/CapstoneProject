@@ -4,6 +4,8 @@ The only memory between sessions. Keep it current; rewrite it, do not let it gro
 
 ## Working
 
+- **The iPhone's tuned AI prompts and reply checks, on the web (W18)** (`design/prompt-comparison.md`, 2026-12-02). *Suggest some to start* now uses the iPhone's step rules, sends the kind label, the typed Class, the assignment quoted as information only and "Give about N steps" (N from 3/5/8); keeps up to N + 3 steps and shows all of them; every step must pass the process-step check or the starter steps show with one gentle line (`js/logic/step-coach.js`). *Talk* now has the safety-word match of the iPhone (`js/logic/safety.js`: any case, "trusted-adult", "Trusted Adult."), an answer guard that replaces a finished-looking reply with "I can give hints, not the finished answer. What have you tried so far?" and does not save it (`js/logic/answer-guard.js`, `design/answer-guard-talk.md`), and knows the assignment: the pasted text (about 1,500 characters) is kept with the saved steps and sent as one quoted line with the Class and kind label, with a visible **Talking about your assignment** line and **Clear** (`design/talk-assignment-context.md`). Logic 595 tests, lint clean, full browser suite 710 of 710 (phone and desktop). **Not run against a real AI.** Waiting for the parent: the draft T8 row (2026-12-02) and the new wording in `design/talk-assignment-context.md`. `server/suggest.js` (parked) still uses the old prompt.
+
 - **A calmer look (web)** (`design/look.md`, top of `css/styles.css`): cards, dividers, progress bar on Work, equal answer buttons (two columns on phone with Later full width, one row of five on wide screens), clearer tab bar, centred column on desktop. `tests/browser/look-layout.spec.js` (7 tests) checks overlaps, equal answer buttons, tab bar clearance and sideways scrolling. Screenshots in `design/look-screens/`.
 - **Backup and delete tidy-ups (web).** Save a copy / Load a copy now include the answers about how long a step felt (`blocks`), and Delete everything leaves nothing saved, not even the look-back date. `ai-direct.spec.js` uses exact button names.
 
@@ -62,7 +64,8 @@ Nothing. The whole-app review plan (`design/review-plan-2026-11-17.md`) is finis
 - **Five answer-giving checks with a real AI** (chat, guides, and Show my steps) have not been run. Ben runs them with his own key (`tests/manual-checks.md`). Classmates must not use the AI features until they pass and the parent confirms the draft T8/T6 rows in DECISIONS.
 - The distress check depends on the AI sending its safety word (Ben's decision: one layer). Free or small models may answer with their own text instead.
 - `server/suggest.js` is parked: the app does not use it. Fix its rate limiter (trusts x-forwarded-for) and add a timeout before ever deploying it.
-- The Suggest steps prompt and reply reading still trim replies (5 steps, 200 characters each); Ben asked to look at this.
+- Suggest steps now keep up to the pick + 3 steps (W18). The old prompt remains only in the parked `server/suggest.js`.
+- Not ported from the iPhone's AI (see `design/prompt-comparison.md`): the S1 word-source gate (dropped there too), class facts for steps (C9), the 1,000-character cut of the assignment, the guardrail mapping, the reply tally, and the unshipped P1 chat-rule rewrite.
 - Not built from the home screen note: the margin note, a smaller next step after a long gap.
 - Some browser tests still sleep (`waitForTimeout`) in the chat, navigation and calendar specs; they pass but are slower than they need to be.
 - Not tested with a real screen reader or a real phone.
@@ -91,6 +94,7 @@ Nothing. The whole-app review plan (`design/review-plan-2026-11-17.md`) is finis
 
 **Parent**
 
+- **Confirm the draft T8 row of 2026-12-02** (Talk sends the saved assignment, Class and kind) and the new wording in `design/talk-assignment-context.md`; run the checks in `tests/manual-checks.md` section "Tuned prompts, Suggest and Talk" with a real helper before classmates use it.
 - **Look it up (web W8) is built but switched off.** To turn it on after confirming the draft T8 row (design/look-it-up-w8.md): change `LOOKUP_ENABLED` to `true` in `js/lookup-config.js`, update the test that checks it is off, run `npm run check`, put the app online again. Its browser tests were not run, and it was never tried against the real Wikipedia.
 - Confirm the draft T8/T6 rows (chat sends the conversation and the guide; resumed chats send older messages again) before classmates use the chat.
 - The native iPhone app: approved and built (see `ios/PROGRESS.md`). Its open parent items (D8, the trusted-adult proposals, TestFlight upload, the answer-giving checks) are listed in `ios/PROGRESS.md` "Waiting on".
@@ -106,5 +110,5 @@ Nothing. The whole-app review plan (`design/review-plan-2026-11-17.md`) is finis
 2. **Recall question** on the "All your steps are done" screen (P9, Moderate evidence).
 3. **Save to file and load from file** (T4); chats left out by default.
 4. **Weekly goal and progress display** (P7).
-5. The Suggest steps prompt and reply reading (chat "Use these as my steps" is built, W14).
+5. **Phase 2, iPhone coaching moves on the web** (each needs a design note, a ported shape check with its fixed fallback, answer-giving checks and a T8 row), in this order: Stuck "Ask me a question" (C1), Give me an idea, split nudge (C2), setting follow-up (C4), tidy my question (C6), weekly reflection (C5). Details in `design/prompt-comparison.md`.
 6. Decide how PolyStrata and SearXNG reach the app (server CORS settings, a desktop extension, or Capacitor later; drafts in `design/web-search.md`, `design/iphone-app.md`). Possibly streamed replies in the chat.
