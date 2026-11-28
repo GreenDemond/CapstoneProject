@@ -54,6 +54,8 @@ A hand-typed Google address, and the Gemini quick setup, still start on `models/
 - **The note under the thinking menu** now depends on the model (`googleEffortHint`): a model id starting `gemini` (with or without `models/`) says "Gemini can't fully switch thinking off. Minimal is the lowest, and None is sent as Minimal."; a `gemma` model says "Minimal asks Gemma to keep thinking off. None is sent as Minimal."; any other model says "Minimal is the lowest setting Google offers, and None is sent as Minimal." Google's Gemma page says Minimal turns Gemma's thinking off, but that is documented for the native API only. **Unverified: whether the OpenAI-compatible endpoint handles `reasoning_effort` the same way for Gemma.** That is why the Gemma line says "asks".
 - Wording for the parent's okay: the two new hint lines above. The "Gemini says you've used the free quota" line is replaced under the out-of-turns work (`design/out-of-turns.md`).
 
+- **Parent's report (2026-11-28):** Gemma on Minimal works (model `models/gemma-4-26b-a4b-it` with the `models/` prefix, Google OpenAI-style address). No fallback count given yet. Defaults unchanged.
+
 ## Wording for the parent's okay
 
 - Choice name: "Google Gemma". Hint: "Google's open AI model. Same Google key."
