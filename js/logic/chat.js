@@ -43,7 +43,7 @@ const END_MARKER = /end\s+of\s+the\s+student['’]?s\s+preferences\.?/gi;
 // all whitespace becomes single spaces, double quotes become single quotes, and the marker text
 // is removed again and again until none is left (so a nested or split marker cannot rebuild it).
 export function cleanGuide(text) {
-  let line = String(text ?? "").replace(/\s+/g, " ").replace(/["“”]/g, "'");
+  let line = String(text ?? "").replace(/\s+/g, " ").replace(/["\u201c\u201d\uff02\u201e]/g, "'");
   let before;
   do {
     before = line;

@@ -3,7 +3,7 @@
 // Every failure returns a plain reason and a kind; nothing is thrown to the screen, and the
 // key is never put in a message. Requests do not follow redirects, so an address that
 // redirects cannot move the key or the text to another place.
-import { buildChatBody, readReply } from "./logic/ai-prompt.js";
+import { buildSuggestBody, readSuggestReply, NOT_PROCESS_LINE } from "./logic/step-coach.js";
 import { buildChatRequest, readChatReply } from "./logic/chat.js";
 import { reasoningFor } from "./logic/ai-services.js";
 import { failureKindForStatus } from "./logic/settings-flow.js";
@@ -108,13 +108,14 @@ async function postWithThinking(service, key, body, signal) {
   return retry;
 }
 
-// Returns { steps }, { trustedAdult: true }, or { error } with a plain line (paste screen wording).
-// effortRefused: true is added when the AI refused the thinking setting.
-export async function askService(service, key, text, kind, signal) {
+// Suggest some to start. Returns { steps }, { trustedAdult: true }, or { error } with a plain line (paste screen
+// wording). effortRefused: true is added when the AI refused the thinking setting.
+// input: { text, kind (an id such as "problem-set"), className (optional), count (3, 5 or 8) }.
+export async function askService(service, key, { text, kind, className = "", count }, signal) {
   if (text.length > MAX_TEXT) {
     return { error: "That text is too long to send. Shorten it and try again." };
   }
-  const result = await postWithThinking(service, key, buildChatBody({ model: service.model, kind, text, maxTokens: 1500 }), signal);
+  const result = await postWithThinking(service, key, buildSuggestBody({ model: service.model, kind, text, className, count, maxTokens: 1500 }), signal);
   if (result.failed) {
     return { error: COULDNT_REACH };
   }
@@ -125,9 +126,12 @@ export async function askService(service, key, text, kind, signal) {
     return { error: "The service answered in a way the app doesn't understand." };
   }
   const data = result.data;
-  const reply = readReply(data?.choices?.[0]?.message?.content);
-  if (!reply) {
+  const reply = readSuggestReply(data?.choices?.[0]?.message?.content, count);
+  if (reply.fallback === "nothing") {
     return { error: "The service didn't suggest any steps." };
+  }
+  if (reply.fallback === "notProcess") {
+    return { error: NOT_PROCESS_LINE };
   }
   return result.effortRefused ? { ...reply, effortRefused: true } : reply;
 }

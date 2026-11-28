@@ -46,7 +46,7 @@ test("a rejected key on the paste screen gives one plain line and the starter st
 
 // A double click on Suggest sends one request.
 test("a double click on Suggest sends one request", async ({ page }) => {
-  const seen = await standIn(page, { content: "One step\nTwo step" });
+  const seen = await standIn(page, { content: "Read one part\nWrite one line" });
   await openSettings(page);
   await addOther(page);
   await page.getByRole("button", { name: "Back to home", exact: true }).click();
@@ -69,7 +69,7 @@ test("with no ready helper, Suggest some to start gives the built-in steps and n
 
 // The notice and tick box come before the button, and unticking means nothing is sent.
 test("the tick box sits above the button, and unticking sends nothing and gives built-in steps", async ({ page }) => {
-  const seen = await standIn(page, { content: "AI step one\nAI step two" });
+  const seen = await standIn(page, { content: "Read the first part\nWrite one line" });
   await openSettings(page);
   await addOther(page);
   await page.getByRole("button", { name: "Back to home", exact: true }).click();
@@ -86,11 +86,11 @@ test("the tick box sits above the button, and unticking sends nothing and gives 
   await expect(page.locator("#paste-hint")).not.toContainText("except");
   await page.getByRole("button", { name: "Suggest some to start" }).click();
   await expect(page.locator("#steps li").first()).toBeVisible();
-  await expect(page.locator("#steps li").first()).not.toHaveText("AI step one");
+  await expect(page.locator("#steps li").first()).not.toHaveText("Read the first part");
   expect(seen.chat.length).toBe(before);
 
   await page.locator("#ai-use").check();
   await page.getByRole("button", { name: "Suggest some to start" }).click();
   await expect(page.locator("#message")).toContainText("Suggested by an AI");
-  await expect(page.locator("#steps li").first()).toHaveText("AI step one");
+  await expect(page.locator("#steps li").first()).toHaveText("Read the first part");
 });

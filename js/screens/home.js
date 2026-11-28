@@ -340,7 +340,7 @@ async function suggestWithChosenService(text) {
   suggestAbort = abort;
   let result;
   try {
-    result = await askService(service, key, text, chosenKind, abort.signal);
+    result = await askService(service, key, { text, kind: chosenKind, className: classInput.value, count: pickedCount() }, abort.signal);
   } finally {
     clearTimeout(slowNote);
     showButton.disabled = false;
@@ -357,7 +357,8 @@ async function suggestWithChosenService(text) {
     message.textContent = "If something serious is going on, please talk to an adult you trust.";
     return;
   }
-  if (result.steps) {
+  const fromAi = Boolean(result.steps);
+  if (fromAi) {
     allSteps = result.steps;
     message.textContent = `Suggested by an AI: ${where(service)}. Change anything you like.`;
     if (result.effortRefused && !effortLineShown) {
@@ -370,7 +371,7 @@ async function suggestWithChosenService(text) {
   }
   stepsHeading.textContent = STARTER_STEPS_HEADING;
   ready.textContent = "";
-  renderSteps(pickedCount());
+  renderSteps(fromAi ? allSteps.length : pickedCount()); // every AI step shows: it may be a few more than the pick
   showRequirements(text);
   openStepsPreview();
 }
