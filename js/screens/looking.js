@@ -5,7 +5,11 @@ import { removeCourse, courseLine, COURSE_HEADING } from "../logic/courses.js";
 import { blockAnswerLine, removeBlockAnswerAt, BLOCK_ANSWERS_HEADING } from "../logic/block-length.js";
 import { removeItem } from "../logic/work-extras.js";
 import {
-  loadMoments, saveMoments, loadHelps, saveHelps, loadParked, saveParked, loadRecall, saveRecall, loadCourses, saveCourses, loadBlockAnswers, saveBlockAnswers, deleteRemembered,
+  REFLECT_HEADING, REFLECT_HELPED_QUESTION, REFLECT_TRY_QUESTION, REFLECT_HINT, REFLECT_DONE, REFLECT_FIXED_REPLY, REFLECT_NOTHING_LINE, REFLECT_HEADING_SAVED,
+  MAX_REFLECTION_LENGTH, addReflections, removeReflection, reflectionLine,
+} from "../logic/reflection.js";
+import {
+  loadMoments, saveMoments, loadHelps, saveHelps, loadParked, saveParked, loadRecall, saveRecall, loadCourses, saveCourses, loadBlockAnswers, saveBlockAnswers, loadReflections, saveReflections, deleteRemembered,
 } from "../storage.js";
 import { profileNotes, deleteProfileNote } from "./profile.js";
 import { el, button, announce } from "../ui/dom.js";
@@ -18,10 +22,13 @@ const openButton = document.getElementById("open-looking");
 let view = "overview"; // "overview" or "remembers"
 let confirmAll = false;
 let statusText = "";
+let reflectHelped = ""; // the two weekly answers being typed (memory only until Done)
+let reflectTry = "";
+let reflectReply = ""; // the line shown after Done
 let dataChanged = null; // set by app.js: lets the home screen redraw its list of set-aside thoughts
 
 function readAll() {
-  return { moments: loadMoments(), helps: loadHelps(), parked: loadParked(), recall: loadRecall(), courses: loadCourses(), blocks: loadBlockAnswers() };
+  return { moments: loadMoments(), helps: loadHelps(), parked: loadParked(), recall: loadRecall(), courses: loadCourses(), blocks: loadBlockAnswers(), reflections: loadReflections() };
 }
 
 function lineList(lines) {
@@ -48,7 +55,45 @@ function renderOverview() {
   body.append(lineList(weeklyLines(data, nowMs)));
   body.append(el("p", "This is only what you did. It is not a grade, and days away are not counted.", { class: "hint" }));
 
+  body.append(reflectionSection());
   body.append(button("What the app remembers", () => show("remembers")));
+}
+
+// Two optional questions about the week. The reply is a fixed line; no AI reads the answers.
+function reflectionSection() {
+  const wrap = el("div", undefined, { class: "reflection" });
+  wrap.append(el("h3", REFLECT_HEADING), el("p", REFLECT_HINT, { class: "hint" }));
+  const reply = el("p", undefined, { class: "gentle", role: "status", id: "reflect-reply", tabindex: "-1" });
+  const boxes = [
+    ["reflect-helped", REFLECT_HELPED_QUESTION, () => reflectHelped, (v) => { reflectHelped = v; }],
+    ["reflect-try", REFLECT_TRY_QUESTION, () => reflectTry, (v) => { reflectTry = v; }],
+  ];
+  for (const [id, label, get, set] of boxes) {
+    wrap.append(el("label", label, { for: id }));
+    const box = el("textarea", undefined, { id, rows: "2", maxlength: String(MAX_REFLECTION_LENGTH) });
+    box.value = get();
+    box.addEventListener("input", () => set(box.value));
+    wrap.append(box);
+  }
+  wrap.append(button(REFLECT_DONE, () => {
+    const before = loadReflections();
+    const next = addReflections(before, { helped: reflectHelped, tryNext: reflectTry }, new Date().toISOString());
+    if (next === before) {
+      reflectReply = REFLECT_NOTHING_LINE;
+    } else if (saveReflections(next)) {
+      reflectHelped = "";
+      reflectTry = "";
+      reflectReply = REFLECT_FIXED_REPLY;
+      dataChanged?.();
+    } else {
+      reflectReply = "That could not be saved here. Your words are still in the boxes.";
+    }
+    render();
+    document.getElementById("reflect-reply")?.focus();
+  }, "primary"));
+  wrap.append(reply);
+  reply.textContent = reflectReply;
+  return wrap;
 }
 
 // A group of saved lines. Each line has its own Delete.
@@ -95,7 +140,7 @@ function renderRemembers() {
   body.append(status);
   announce(status, statusText);
 
-  const empty = data.parked.length + data.recall.length + data.helps.length + data.moments.length + data.courses.length + data.blocks.length + notes.length === 0;
+  const empty = data.parked.length + data.recall.length + data.helps.length + data.moments.length + data.courses.length + data.blocks.length + data.reflections.length + notes.length === 0;
   if (empty) {
     body.append(el("p", "Nothing yet. As you use the app, the things you save will show up here.", { class: "hint" }));
   }
@@ -107,6 +152,7 @@ function renderRemembers() {
   // Each answer is deleted by its place in the list, because two answers can read the same.
   const blockRows = data.blocks.map((answer, index) => ({ ...answer, index }));
   group(BLOCK_ANSWERS_HEADING, blockRows, (b) => withDate(blockAnswerLine(b), b.on), (b) => afterDelete(saveBlockAnswers(removeBlockAnswerAt(data.blocks, b.index))));
+  group(REFLECT_HEADING_SAVED, data.reflections, (r) => withDate(reflectionLine(r), r.date), (r) => afterDelete(saveReflections(removeReflection(data.reflections, r.id))));
   group("Notes from My profile", notes, (n) => n.text, (n) => afterDelete(deleteProfileNote(n.id)));
 
   if (data.moments.length > 0) {
@@ -175,6 +221,7 @@ function leave() {
 }
 
 function openLooking() {
+  reflectReply = "";
   view = "overview";
   confirmAll = false;
   statusText = "";

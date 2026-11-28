@@ -10,6 +10,7 @@ import { normalizeHandledOn } from "./logic/return-visit.js";
 import { normalizeParked, normalizeRecall } from "./logic/work-extras.js";
 import { normalizeMoments, normalizeHelps } from "./logic/looking-back.js";
 import { normalizeBlockAnswers } from "./logic/block-length.js";
+import { normalizeReflections } from "./logic/reflection.js";
 import { normalizeCourses } from "./logic/courses.js";
 import { normalizeChatSettings } from "./logic/chat-settings.js";
 import { normalizeChats } from "./logic/chat-store.js";
@@ -381,6 +382,23 @@ export function saveBlockAnswers(items, storage = defaultStorage()) {
   return saveSection("blocks", items.length === 0 ? null : items, storage);
 }
 
+// The student's own answers to the two weekly questions (design/coach-weekly-reflection.md). An empty list
+// removes the section.
+export function loadReflections(storage = defaultStorage()) {
+  if (!storage) {
+    return [];
+  }
+  try {
+    return normalizeReflections(readSection(storage, "reflections"));
+  } catch {
+    return [];
+  }
+}
+
+export function saveReflections(items, storage = defaultStorage()) {
+  return saveSection("reflections", items.length === 0 ? null : items, storage);
+}
+
 // The steps the student used for each class (design/course-memory.md). Loads as an empty list when nothing
 // usable is saved. An empty list removes the section.
 export function loadCourses(storage = defaultStorage()) {
@@ -402,7 +420,7 @@ export function saveCourses(items, storage = defaultStorage()) {
 // parked thoughts, recall answers, did-that-help marks and the finished-step counts.
 // Returns true only if every section was confirmed gone.
 export function deleteRemembered(storage = defaultStorage()) {
-  const results = [saveParked([], storage), saveRecall([], storage), saveHelps([], storage), saveMoments([], storage), saveBlockAnswers([], storage), saveCourses([], storage)];
+  const results = [saveParked([], storage), saveRecall([], storage), saveHelps([], storage), saveMoments([], storage), saveBlockAnswers([], storage), saveCourses([], storage), saveReflections([], storage)];
   return results.every(Boolean);
 }
 
