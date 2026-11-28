@@ -62,7 +62,7 @@ A hand-typed Google address, and the Gemini quick setup, still start on `models/
 - Automatic helper name: "Gemma".
 - Thinking menu for Google helpers: "None (same as Minimal)", "Minimal (fastest)", "Low", "Medium", "High (slowest)".
 - Hint under it for Google helpers: replaced on 2026-11-28, see "Update 2026-11-28" above (Gemini model: "can't fully switch thinking off"; Gemma model: "Minimal asks Gemma to keep thinking off.").
-- Reused: all Gemini key-step wording, "Use the same key as <name>", the 429 line "Gemini says you've used the free quota for now. Wait a bit and try again." (this still says Gemini for a Gemma helper; left alone to avoid a new claim, tell me if you want "Google says").
+- Reused: all Gemini key-step wording, "Use the same key as <name>", the 429 line (replaced 2026-11-28, see design/out-of-turns.md; it used to read "Gemini says you've used the free quota for now. Wait a bit and try again." and (this then says Gemini for a Gemma helper; left alone to avoid a new claim, tell me if you want "Google says").
 
 ## Data
 

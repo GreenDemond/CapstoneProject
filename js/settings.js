@@ -34,6 +34,8 @@ import {
 } from "./logic/settings-flow.js";
 import { testService, listModels } from "./ai-direct.js";
 import { announce } from "./ui/dom.js";
+import { setTextWithSaid } from "./ui/service-said.js";
+import { hasOtherReady } from "./logic/service-failure.js";
 import { renderTalkSettings } from "./chat-settings.js";
 import { renderMoveSection, resetHelpersFile, clearTypedPassphrases } from "./settings-helpers-file.js";
 
@@ -113,9 +115,10 @@ function show(name) {
   }
 }
 
-function setMessage(text) {
+function setMessage(text, detail = null) {
   if (msgEl) {
-    announce(msgEl, text);
+    const node = msgEl;
+    requestAnimationFrame(() => setTextWithSaid(node, text, detail));
   }
 }
 
@@ -739,7 +742,7 @@ async function renderCheckStep() {
     return;
   }
   flow.lastKind = result.kind;
-  setMessage(setupMessage(result.kind, flow.url));
+  setMessage(setupMessage(result.kind, flow.url, hasOtherReady(aiSettings.services, flow.serviceId)), result);
   const retry = button("Try again", () => goStep("check"), { primary: true, id: "flow-retry" });
   actions.append(retry);
   const fixStep = stepToFix(result.kind);
@@ -997,7 +1000,7 @@ async function testAgain(item) {
     manage = { id: item.id, mode: null, message: "It works." };
     renderManage("#test-again");
   } else {
-    setMessage(setupMessage(result.kind, item.url));
+    setMessage(setupMessage(result.kind, item.url, hasOtherReady(aiSettings.services, item.id)), result);
   }
 }
 

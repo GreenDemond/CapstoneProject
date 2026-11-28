@@ -8,6 +8,7 @@ import { buildChatRequest, readChatReply } from "./logic/chat.js";
 import { buildMoveBody, checkReply, buildIdeaBody, readIdeaReply } from "./logic/coach-move.js";
 import { reasoningFor } from "./logic/ai-services.js";
 import { failureKindForStatus } from "./logic/settings-flow.js";
+import { failureLine, failureDetail } from "./logic/service-failure.js";
 
 export const COULDNT_REACH = "Couldn't reach the service. Check the address and your connection. If the address is right, the service may need to allow this app (its CORS setting).";
 
@@ -15,18 +16,18 @@ export const COULDNT_REACH = "Couldn't reach the service. Check the address and 
 export const TIMEOUT_MS = 180000;
 export const MAX_TEXT = 6000;
 
-// Turns an HTTP status into a plain line for the paste screen.
-export function plainFailure(status) {
-  if (status === 401 || status === 403) {
-    return "The service didn't accept the key. Check it in Settings.";
-  }
-  if (status === 400 || status === 404) {
-    return "The service didn't accept the address or the model name. Check both in Settings.";
-  }
-  if (status === 402 || status === 429 || status >= 500) {
-    return "The service is busy or out of credit right now. Try again later.";
-  }
-  return "The service couldn't answer. Try again later.";
+// Turns an HTTP status into a plain line for the paste screen and Talk (js/logic/service-failure.js).
+// chatUrl says which service answered (only OpenRouter's 402 means credit); otherReady says the student has
+// another ready helper (a 429 line then points to it).
+export function plainFailure(status, { chatUrl = "", otherReady = false } = {}) {
+  return failureLine(status, { chatUrl, otherReady });
+}
+
+// The error result for a non-OK answer: the plain line plus the status and the service's own message,
+// for the quiet "What the service said" view. Never the headers, the request or the key.
+function httpError(result, service, key, otherReady, line = null) {
+  const status = result.response.status;
+  return { error: line ?? plainFailure(status, { chatUrl: service.url, otherReady }), ...failureDetail(status, result.errorText, key) };
 }
 
 // One request. Returns { response, data } (data is the parsed JSON body of an ok answer; badBody is
@@ -53,7 +54,14 @@ async function request(url, init, signal) {
       redirect: "error",
     });
     if (!response.ok) {
-      return { response };
+      // The error body is read (cut short) so the app can show what the service said. It is never stored.
+      let errorText = "";
+      try {
+        errorText = (await response.text()).slice(0, 4000);
+      } catch {
+        errorText = "";
+      }
+      return { response, errorText };
     }
     try {
       return { response, data: await response.json() };
@@ -112,7 +120,7 @@ async function postWithThinking(service, key, body, signal) {
 // Suggest some to start. Returns { steps }, { trustedAdult: true }, or { error } with a plain line (paste screen
 // wording). effortRefused: true is added when the AI refused the thinking setting.
 // input: { text, kind (an id such as "problem-set"), className (optional), count (3, 5 or 8) }.
-export async function askService(service, key, { text, kind, className = "", count }, signal) {
+export async function askService(service, key, { text, kind, className = "", count, otherReady = false }, signal) {
   if (text.length > MAX_TEXT) {
     return { error: "That text is too long to send. Shorten it and try again." };
   }
@@ -121,7 +129,7 @@ export async function askService(service, key, { text, kind, className = "", cou
     return { error: COULDNT_REACH };
   }
   if (!result.response.ok) {
-    return { error: plainFailure(result.response.status) };
+    return httpError(result, service, key, otherReady);
   }
   if (result.badBody) {
     return { error: "The service answered in a way the app doesn't understand." };
@@ -178,7 +186,7 @@ export async function askIdea(service, key, { kind, assignment, className = "", 
 export const SEARCH_NEEDS_CREDIT = "Web search needs credit on your OpenRouter account. Untick Search the web to keep chatting for free.";
 
 // One chat turn. Returns { text, cutOff }, { empty, cutOff }, { trustedAdult }, { answerRefused }, { aborted }, or { error }.
-export async function askChat(service, key, { kind, guide, length, messages, search = false, step = "", about = {} }, signal) {
+export async function askChat(service, key, { kind, guide, length, messages, search = false, step = "", about = {}, otherReady = false }, signal) {
   const result = await postWithThinking(service, key, buildChatRequest({ model: service.model, kind, guide, length, messages, search, step, about }), signal);
   if (result.failed === "aborted") {
     return { aborted: true };
@@ -191,9 +199,9 @@ export async function askChat(service, key, { kind, guide, length, messages, sea
   }
   if (!result.response.ok) {
     if (search && result.response.status === 402) {
-      return { error: SEARCH_NEEDS_CREDIT };
+      return httpError(result, service, key, otherReady, SEARCH_NEEDS_CREDIT);
     }
-    return { error: plainFailure(result.response.status) };
+    return httpError(result, service, key, otherReady);
   }
   if (result.badBody) {
     return { error: "The service answered in a way the app doesn't understand." };
@@ -221,7 +229,8 @@ export async function testService(service, key, signal) {
     return { ok: false, kind: result.failed === "aborted" ? "stopped" : result.failed, aborted: result.failed === "aborted" };
   }
   if (!result.response.ok) {
-    return { ok: false, kind: failureKindForStatus(result.response.status) };
+    const status = result.response.status;
+    return { ok: false, kind: failureKindForStatus(status, service.url), ...failureDetail(status, result.errorText, key) };
   }
   const data = result.data;
   const content = data?.choices?.[0]?.message?.content;
@@ -243,7 +252,7 @@ export async function listModels(key, modelsUrl, readIds, signal) {
     return { error: COULDNT_REACH, kind: result.failed === "aborted" ? "stopped" : "listFailed", aborted: result.failed === "aborted" };
   }
   if (!result.response.ok) {
-    return { error: plainFailure(result.response.status), kind: failureKindForStatus(result.response.status) === "key" ? "key" : "listFailed" };
+    return { error: plainFailure(result.response.status, { chatUrl: modelsUrl }), kind: failureKindForStatus(result.response.status) === "key" ? "key" : "listFailed" };
   }
   if (result.badBody) {
     return { error: "The model list isn't in a form the app understands.", kind: "listFailed" };

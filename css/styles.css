@@ -1137,3 +1137,17 @@ body.has-tabs input, body.has-tabs textarea, body.has-tabs select, body.has-tabs
 
 .chat-msg { box-shadow: var(--shadow); }
 .chat-you { background: var(--soft); }
+
+/* The quiet "What the service said" view under a failure line (design/out-of-turns.md). */
+.service-said {
+  margin-top: 0.5rem;
+  font-size: 0.9em;
+  color: inherit;
+}
+.service-said summary {
+  cursor: pointer;
+}
+.service-said p {
+  margin: 0.25rem 0;
+  overflow-wrap: anywhere;
+}

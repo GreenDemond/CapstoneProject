@@ -1,4 +1,5 @@
 // The rules behind the AI helpers screens (design/settings-ux.md v2). No screen or network code here.
+import { kindForStatus, BUSY_LINE, OTHER_SERVICE_LINE, PROBLEM_LINE, COULDNT_ANSWER_LINE } from "./service-failure.js";
 import { chatAddress, isReady, OPENROUTER_DEFAULT_MODEL, GOOGLE_DEFAULT_MODEL, GOOGLE_GEMINI_MODEL, GOOGLE_HOST, hostOf, nameTaken, MAX_LABEL, NAME_TAKEN } from "./ai-services.js";
 
 export const OPENROUTER_BASE = "https://openrouter.ai/api/v1";
@@ -40,7 +41,6 @@ export function googleEffortHint(model) {
   }
   return "Minimal is the lowest setting Google offers, and None is sent as Minimal.";
 }
-export const GOOGLE_BUSY = "Gemini says you've used the free quota for now. Wait a bit and try again.";
 
 export function isGoogle(chatUrl) {
   return hostOf(chatUrl) === GOOGLE_HOST;
@@ -183,20 +183,9 @@ export function stepToFix(kind) {
   return "service";
 }
 
-export function failureKindForStatus(status) {
-  if (status === 401 || status === 403) {
-    return "key";
-  }
-  if (status === 400 || status === 404) {
-    return "notFound";
-  }
-  if (status === 402) {
-    return "credit";
-  }
-  if (status === 429 || status >= 500) {
-    return "busy";
-  }
-  return "network";
+// chatUrl matters only for 402: OpenRouter's means credit, any other host's says nothing about credit.
+export function failureKindForStatus(status, chatUrl = "") {
+  return kindForStatus(status, chatUrl);
 }
 
 const MESSAGES = {
@@ -207,7 +196,9 @@ const MESSAGES = {
   key: "That key didn't work. Check you copied all of it. A grown-up can help you get a new one.",
   notFound: "Something doesn't match. Let's check the address and the AI together.",
   credit: "This key is out of credit. Whoever manages the account can add more.",
-  busy: "This AI is busy right now. Try again in a minute.",
+  busy: BUSY_LINE,
+  problem: PROBLEM_LINE,
+  unanswered: COULDNT_ANSWER_LINE,
   network: "Couldn't reach it. Check your internet. If it still fails, ask a grown-up.",
   listFailed: "Couldn't load the list. You can type the AI's name below.",
   emptyReply: "It replied, but the reply was empty. Try a different AI.",
@@ -220,9 +211,12 @@ const MESSAGES = {
   listSaveFailed: "Couldn't save on this device, so nothing was saved.",
 };
 
-export function setupMessage(kind, chatUrl = null) {
-  if (kind === "busy" && chatUrl && isGoogle(chatUrl)) {
-    return GOOGLE_BUSY;
+// otherReady: the student has another ready helper, so a busy line also points to it.
+// chatUrl is kept so callers need not change; no line depends on the host any more.
+// eslint-disable-next-line no-unused-vars
+export function setupMessage(kind, _chatUrl = null, otherReady = false) {
+  if (kind === "busy" && otherReady) {
+    return BUSY_LINE + OTHER_SERVICE_LINE;
   }
   return MESSAGES[kind] ?? MESSAGES.network;
 }

@@ -478,7 +478,7 @@ Needs an AI helper set up in Settings.
 3. Parent: click the link once. It should open Google AI Studio in a new tab on the API key page. If the address or the button names (Get API key, Create API key) are wrong, tell the agent what Google shows.
 4. Paste the key, Next. The pull-down starts on `models/gemini-flash-lite-latest` and the name box says Gemini. Next, then Done: Gemini shows Ready. (Browser access to Google confirmed 2026-11-28; Google's terms and the `-latest` name are still unverified.)
 5. Cancel at any step: nothing is saved. Back from the key step keeps Google Gemini chosen. Switching to Another service afterwards leaves the name box empty.
-6. A wrong key gives "That key didn't work." If Google's free limit is used up the check says "Gemini says you've used the free quota for now. Wait a bit and try again."
+6. A wrong key gives "That key didn't work." If Google answers 429 the check says "This AI is busy. Wait a minute and try again." (plus " If it keeps happening, try your other service." when you have another ready helper).
 7. Phone width and keyboard only: Tab, Space and Enter reach every part.
 
 ## Google Gemma quick setup and minimal thinking (web, needs the parent's real Google key)
@@ -597,3 +597,11 @@ No AI is involved in this version (the AI reply is not built), so there is no an
 3. **What the app remembers**: the lines show under "My answers about my week", each with its own Delete. **Delete all of this** and Me, Delete everything remove them.
 4. Pass: nothing you wrote leaves the device (the browser's network log shows no request when you press Done).
 
+
+## Out of turns and "What the service said" (web, needs the parent's real Google key)
+1. Use one Google helper (Gemma or Gemini) in Talk, sending short messages quickly, or press Settings, Manage, Test it again over and over, until the service answers 429 (it may take many tries, or not happen at all).
+2. The line must read "This AI is busy. Wait a minute and try again." With a second ready helper it ends " If it keeps happening, try your other service." It must not say "too many", must not name a number, and must not be red. No count of turns shows anywhere.
+3. Under the line, **What the service said** is closed. Open it (mouse, or Tab then Enter): it shows **Status: 429** and **Message: ...** (or "(no message)"). Send the status and the message text back to the agent. **Never send the key.** The agent writes the "no turns left today" line only if the message clearly says the day's limit.
+4. The same line shows in Talk (your message returns to the box), on Suggest some to start (followed by "Here are the starter steps instead."), and in Test it again.
+5. A 5xx reads "The service had a problem. Try again in a moment." A 402 from OpenRouter says "out of credit"; a 402 from Google says only "The service couldn't answer. Try again later."
+6. Leave the screen and come back: the view is gone (nothing is stored). Browser specs: `tests/browser/out-of-turns.spec.js` (written, not run).

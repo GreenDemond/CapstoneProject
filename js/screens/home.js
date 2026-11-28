@@ -18,6 +18,8 @@ import { currentIndex, allDone } from "../logic/work.js";
 import { inUseHelper, usableServices, pasteStatus, isReady, effortRefusedLine } from "../logic/ai-services.js";
 import { readKey } from "../keystore.js";
 import { askService } from "../ai-direct.js";
+import { setTextWithSaid } from "../ui/service-said.js";
+import { hasOtherReady } from "../logic/service-failure.js";
 import { coachHelper } from "../coach-ai.js";
 import { initSettings, getAiSettings, onAiChange, setChosenHelper } from "../settings.js";
 import { showScreen, currentScreenName, openStepsPreview, setStepsPreviewOpen, registerOnLeaveHome } from "../ui/screens.js";
@@ -344,7 +346,7 @@ async function suggestWithChosenService(text) {
   suggestAbort = abort;
   let result;
   try {
-    result = await askService(service, key, { text, kind: chosenKind, className: classInput.value, count: pickedCount() }, abort.signal);
+    result = await askService(service, key, { text, kind: chosenKind, className: classInput.value, count: pickedCount(), otherReady: hasOtherReady(services, service.id) }, abort.signal);
   } finally {
     clearTimeout(slowNote);
     showButton.disabled = false;
@@ -371,7 +373,7 @@ async function suggestWithChosenService(text) {
     }
   } else {
     allSteps = starterStepsFor(chosenKind, cleanPastedText(text));
-    message.textContent = `${result.error} Here are the starter steps instead.`;
+    setTextWithSaid(message, `${result.error} Here are the starter steps instead.`, result);
   }
   stepsHeading.textContent = STARTER_STEPS_HEADING;
   ready.textContent = "";

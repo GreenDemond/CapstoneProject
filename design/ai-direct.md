@@ -39,7 +39,7 @@ Failure lines are fixed text. They never include the service's reply, error deta
 - Address unreachable, blocked, or CORS refused: "Couldn't reach the service. Check the address and your connection. (Some services must be set up to allow this app.)"
 - 401 or 403: "The service didn't accept the key. Check it in Settings."
 - 400 or 404: "The service didn't accept the address or the model name. Check both in Settings."
-- 402, 429, or 5xx: "The service is busy or out of credit right now. Try again later."
+- 402, 429, or 5xx: **changed 2026-11-28, see `design/out-of-turns.md`** (credit only for OpenRouter's 402; 429 busy; 5xx a problem).
 - No response in 20 seconds: treated as "couldn't reach". (Design judgment, to be tested.)
 - Reply with no usable steps: "The service didn't suggest any steps."
 - Reply starting with TRUSTED_ADULT: the trusted-adult line, no steps (rule 11).

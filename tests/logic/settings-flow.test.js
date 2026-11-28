@@ -16,7 +16,6 @@ import {
   looksLikeOpenRouter,
   GOOGLE_BASE,
   GEMINI_NAME,
-  GOOGLE_BUSY,
   isGoogle,
   GEMMA_NAME,
   isGooglePreset,
@@ -120,7 +119,13 @@ test("every failure has a plain message, and none blames the student or names a 
     assert.ok(message.length > 10);
     assert.doesNotMatch(message, /\b(4\d\d|5\d\d)\b/);
   }
-  assert.equal(failureKindForStatus(402), "credit");
+  // Changed on purpose (2026-11-28): only OpenRouter's 402 means credit; any other 402 is a neutral line.
+  assert.equal(failureKindForStatus(402, "https://openrouter.ai/api/v1/chat/completions"), "credit");
+  assert.equal(failureKindForStatus(402, "https://h.example.com/v1/chat/completions"), "unanswered");
+  assert.equal(failureKindForStatus(402), "unanswered");
+  assert.equal(failureKindForStatus(429), "busy");
+  assert.equal(failureKindForStatus(503), "problem");
+  assert.doesNotMatch(setupMessage("unanswered"), /credit/i);
 });
 
 test("helper ids never repeat, even after one is removed and another added", () => {
@@ -171,11 +176,13 @@ test("Google Gemini needs no typed address and ends up the same as adding the ad
   assert.equal(quick.list[0].keyHint, "1234");
 });
 
-test("the busy line is Google-specific only for the Google address", () => {
-  assert.equal(setupMessage("busy", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"), GOOGLE_BUSY);
-  assert.notEqual(setupMessage("busy", "https://openrouter.ai/api/v1/chat/completions"), GOOGLE_BUSY);
-  assert.notEqual(setupMessage("busy"), GOOGLE_BUSY);
-  assert.doesNotMatch(GOOGLE_BUSY, /\b(4\d\d|5\d\d)\b/);
+test("the busy line is the same for every host, and points to another ready helper only when there is one", () => {
+  const google = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+  assert.equal(setupMessage("busy", google), "This AI is busy. Wait a minute and try again.");
+  assert.equal(setupMessage("busy", "https://openrouter.ai/api/v1/chat/completions"), setupMessage("busy", google));
+  assert.equal(setupMessage("busy", google, true), "This AI is busy. Wait a minute and try again. If it keeps happening, try your other service.");
+  assert.doesNotMatch(setupMessage("busy", google, true), /too many|\b(4\d\d|5\d\d)\b|quota/i);
+  assert.equal(setupMessage("problem"), "The service had a problem. Try again in a moment.");
 });
 
 test("Google Gemma needs no typed address and ends up the same as adding it by hand", () => {

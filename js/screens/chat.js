@@ -7,6 +7,8 @@ import { loadWork, loadChats, saveChats, deleteAllChats, loadChatSettings } from
 import { inUseHelper, isReady, talkHelperMenu, effortRefusedLine } from "../logic/ai-services.js";
 import { readKey } from "../keystore.js";
 import { askChat } from "../ai-direct.js";
+import { setTextWithSaid } from "../ui/service-said.js";
+import { hasOtherReady } from "../logic/service-failure.js";
 import { MAX_MESSAGE, OPENING_QUESTION, TRUSTED_ADULT_LINE } from "../logic/chat.js";
 import { HINTS_ONLY_LINE } from "../logic/answer-guard.js";
 import { TALKING_ABOUT_ASSIGNMENT, ASSIGNMENT_CLEAR_LABEL, ASSIGNMENT_SENT_LINE, normalizeAssignment } from "../logic/assignment.js";
@@ -626,7 +628,7 @@ async function sendChat() {
 
   // Settings are read now, so a change made in Settings applies to the next message.
   const mine = loadChatSettings();
-  const result = await askChat(service, key, { kind: chat.kind, guide: guideFor(mine, chat.kind), length: lengthFor(mine, chat.kind), messages: sentMessages(chat.items), search, step: chat.step ?? "", about: aboutToSend() }, chatAbort.signal);
+  const result = await askChat(service, key, { kind: chat.kind, guide: guideFor(mine, chat.kind), length: lengthFor(mine, chat.kind), messages: sentMessages(chat.items), search, step: chat.step ?? "", about: aboutToSend(), otherReady: hasOtherReady(getAiSettings().services, service.id) }, chatAbort.signal);
   clearTimeout(slowNote);
   if (run !== chatRun) {
     return; // Stop, New chat, or Back was pressed: ignore a late answer
@@ -638,6 +640,10 @@ async function sendChat() {
   if (result.error || result.empty) {
     // Nothing usable came back: take the message back out and return the words to the box.
     takeBackLastMessage();
+    if (result.error && chatParts) {
+      setTextWithSaid(chatParts.status, `${result.error} Your message is back in the box.`, result);
+      return;
+    }
     setChatStatus(
       result.error
         ? `${result.error} Your message is back in the box.`
