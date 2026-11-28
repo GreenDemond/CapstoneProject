@@ -2,8 +2,8 @@
 Status: written, not built. The shared spec for both apps is `/Users/hagan/Documents/ben-project/SHARED-spec-gemma-button-and-out-of-turns.md`; this note is the iPhone half. Read that file first.
 
 ## What the student sees and does
-1. Start from row: OpenRouter, Gemini, Gemma, Other. Gemma fills name "Gemma", Google's address, model `models/gemma-4-26b-a4b-it`.
-2. Thinking choice gains "Minimal"; a new Google service starts on Minimal. Existing saved services keep their value.
+1. Start from row: OpenRouter, Gemma, Gemini, Other (Gemma first; parent's call 2026-11-28 after his web tests, see the shared spec's update). Gemma fills name "Gemma", Google's address, model `models/gemma-4-26b-a4b-it`. Typing Google's address also fills in the Gemma model (replaces the GOOGLE2 default `models/gemini-flash-lite-latest`, which stays on the Gemini button).
+2. Thinking choice gains "Minimal"; a new Google service starts on Minimal (with Low, Gemma fell back to starter steps on the web). Existing saved services keep their value.
 3. A 429 reply shows a kind line: day wording only if the reply clearly says day, otherwise "This AI is busy. Wait a minute and try again. If it keeps happening, try your other service." Never switches service by itself.
 
 ## Research / decision
