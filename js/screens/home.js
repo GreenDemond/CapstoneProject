@@ -6,7 +6,7 @@ import { cleanPastedText, limitPaste } from "../logic/clean-text.js";
 import { KINDS, DEFAULT_STEP_COUNT, starterStepsFor, withTwoMinuteStart, showingLine } from "../logic/starter-steps.js";
 import { suggestKind, findRequirements } from "../logic/heuristics.js";
 import { normalizeStepCount, DEFAULT_PICKED_COUNT } from "../logic/step-count.js";
-import { loadWork, loadParked, loadCourses, loadLookbackCardDate, saveLookbackCardDate, takeSkipLookbackClock } from "../storage.js";
+import { loadWork, loadParked, loadCourses, loadLookbackCardDate, saveLookbackCardDate, takeSkipLookbackClock, loadAbout } from "../storage.js";
 import { courseFor, offerLine, offerButton } from "../logic/courses.js";
 import { normalizeClassLabel, classLine, CLASS_LABEL_TITLE, CLASS_LABEL_HINT } from "../logic/class-label.js";
 import {
@@ -346,7 +346,7 @@ async function suggestWithChosenService(text) {
   suggestAbort = abort;
   let result;
   try {
-    result = await askService(service, key, { text, kind: chosenKind, className: classInput.value, count: pickedCount(), otherReady: hasOtherReady(services, service.id) }, abort.signal);
+    result = await askService(service, key, { text, kind: chosenKind, className: classInput.value, count: pickedCount(), otherReady: hasOtherReady(services, service.id), aboutMe: loadAbout() }, abort.signal);
   } finally {
     clearTimeout(slowNote);
     showButton.disabled = false;

@@ -3,12 +3,13 @@
 // Replies are shown whole, as text, never as HTML. The screen is built once; new messages are added to
 // the log and the status line is changed in place, so screen readers announce only what is new.
 import { KINDS } from "../logic/starter-steps.js";
-import { loadWork, loadChats, saveChats, deleteAllChats, loadChatSettings } from "../storage.js";
+import { loadWork, loadChats, saveChats, deleteAllChats, loadChatSettings, loadAbout } from "../storage.js";
 import { inUseHelper, isReady, talkHelperMenu, effortRefusedLine } from "../logic/ai-services.js";
 import { readKey } from "../keystore.js";
 import { askChat } from "../ai-direct.js";
 import { setTextWithSaid } from "../ui/service-said.js";
 import { hasOtherReady } from "../logic/service-failure.js";
+import { TALK_REPEAT_LINE } from "../logic/about-me.js";
 import { MAX_MESSAGE, OPENING_QUESTION, TRUSTED_ADULT_LINE } from "../logic/chat.js";
 import { HINTS_ONLY_LINE } from "../logic/answer-guard.js";
 import { TALKING_ABOUT_ASSIGNMENT, ASSIGNMENT_CLEAR_LABEL, ASSIGNMENT_SENT_LINE, normalizeAssignment } from "../logic/assignment.js";
@@ -628,7 +629,7 @@ async function sendChat() {
 
   // Settings are read now, so a change made in Settings applies to the next message.
   const mine = loadChatSettings();
-  const result = await askChat(service, key, { kind: chat.kind, guide: guideFor(mine, chat.kind), length: lengthFor(mine, chat.kind), messages: sentMessages(chat.items), search, step: chat.step ?? "", about: aboutToSend(), otherReady: hasOtherReady(getAiSettings().services, service.id) }, chatAbort.signal);
+  const result = await askChat(service, key, { kind: chat.kind, guide: guideFor(mine, chat.kind), length: lengthFor(mine, chat.kind), messages: sentMessages(chat.items), search, step: chat.step ?? "", about: aboutToSend(), aboutMe: loadAbout(), otherReady: hasOtherReady(getAiSettings().services, service.id) }, chatAbort.signal);
   clearTimeout(slowNote);
   if (run !== chatRun) {
     return; // Stop, New chat, or Back was pressed: ignore a late answer
@@ -651,6 +652,10 @@ async function sendChat() {
           ? "The AI ran out of room before answering. Try again, or pick a different AI in Settings. Your message is back in the box."
           : "The AI sent an empty reply. Try again. Your message is back in the box.",
     );
+  } else if (result.repeatedNote) {
+    // The reply repeated the student's own "About how I work" words (or said they struggle): it is not shown as written.
+    addChatBubble("note", TALK_REPEAT_LINE);
+    saveChatAndWarn();
   } else if (result.trustedAdult) {
     // The student's message stays on screen for this visit only: it is not saved, not used in the
     // title, and not sent again with later ones. The adult line is shown and saved.
