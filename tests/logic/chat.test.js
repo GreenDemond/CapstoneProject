@@ -14,7 +14,7 @@ test("rules come first, the guide sits in a marked block, and the key rules are 
   assert.match(system.split("\n\n").at(-1), /never the answer/);
   assert.match(system, /End of the student's preferences\./);
   assert.match(system.split("\n\n").at(-1), /TRUSTED_ADULT/);
-  assert.match(system, /Kind of work: essay/);
+  assert.match(system, /Kind of work: Essay/);
 });
 
 test("the rules say hints only, plain text, kind, and the trusted-adult word", () => {

@@ -33,7 +33,7 @@ test("a message gets a reply labelled AI, with the rules first and the key only 
   const body = lastBody(seen);
   expect(body.messages[0].role).toBe("system");
   expect(body.messages[0].content).toMatch(/^You are a study helper/);
-  expect(body.messages[0].content).toContain("Kind of work: essay");
+  expect(body.messages[0].content).toContain("Kind of work: Essay");
   expect(body.messages.at(-1)).toEqual({ role: "user", content: "i'm trying to write an essay about scout from to kill a mockingbird" });
   expect(seen.chat.at(-1).auth).toBe(`Bearer ${KEY}`);
   expect(seen.chat.at(-1).body).not.toContain(KEY);

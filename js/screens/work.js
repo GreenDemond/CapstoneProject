@@ -9,6 +9,7 @@ import {
 } from "../logic/block-length.js";
 import { listLabel } from "../logic/home.js";
 import { addMoment, addHelp } from "../logic/looking-back.js";
+import { normalizeAssignment } from "../logic/assignment.js";
 import { saveWork, loadBlockAnswers, saveBlockAnswers, loadParked, saveParked, loadRecall, saveRecall, loadMoments, saveMoments, loadHelps, saveHelps, loadCourses, saveCourses } from "../storage.js";
 import { recordCourse } from "../logic/courses.js";
 import { confetti } from "../confetti.js";
@@ -20,6 +21,7 @@ import { openChatAboutStep, chatReady } from "./chat.js";
 import { TALK_ABOUT_BUTTON } from "../logic/chat-steps.js";
 
 let onClose = () => {}; // set by initWork: runs after the work screen closes
+let getAssignmentText = () => ""; // set by initWork: the pasted assignment text, kept with the steps for Talk
 let getClassLabel = () => ""; // set by initWork: the optional class name typed on the paste screen
 let getChosenKind = () => null; // set by initWork: the kind picked on the home screen
 
@@ -165,7 +167,8 @@ export function openWorkScreen(texts, existing = null) {
   stopTimer();
   // The kind chosen on the paste screen is kept with the steps, so the chat can pre-select it later.
   const label = normalizeClassLabel(getClassLabel());
-  work = existing ?? { ...createWork(texts), ...(getChosenKind() ? { kind: getChosenKind() } : {}), ...(label ? { classLabel: label } : {}) };
+  const assignment = normalizeAssignment(getAssignmentText());
+  work = existing ?? { ...createWork(texts), ...(getChosenKind() ? { kind: getChosenKind() } : {}), ...(label ? { classLabel: label } : {}), ...(assignment ? { assignment } : {}) };
   workClass.textContent = classLine(work.classLabel);
   workClass.hidden = workClass.textContent === "";
   persistWork();
@@ -739,8 +742,9 @@ function renderWork(focusStep = true) {
   }
 }
 
-export function initWork({ onClose: onCloseFn, getChosenKind: getter, getClassLabel: labelGetter }) {
+export function initWork({ onClose: onCloseFn, getChosenKind: getter, getClassLabel: labelGetter, getAssignmentText: textGetter = () => "" }) {
   onClose = onCloseFn;
   getChosenKind = getter;
   getClassLabel = labelGetter;
+  getAssignmentText = textGetter;
 }

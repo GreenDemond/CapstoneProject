@@ -9,6 +9,7 @@ import { readKey } from "../keystore.js";
 import { askChat } from "../ai-direct.js";
 import { MAX_MESSAGE, OPENING_QUESTION, TRUSTED_ADULT_LINE } from "../logic/chat.js";
 import { HINTS_ONLY_LINE } from "../logic/answer-guard.js";
+import { TALKING_ABOUT_ASSIGNMENT, ASSIGNMENT_CLEAR_LABEL, ASSIGNMENT_SENT_LINE, normalizeAssignment } from "../logic/assignment.js";
 import { MAX_CHATS, titleFor, isPlaceholderTitle, upsertChat, deleteChat, trimItems, sentMessages, savableItems, hasContent, dateLabel, isToday } from "../logic/chat-store.js";
 import { aboutLine, cleanStep, stepsFromChat, TALK_CLEAR, TALK_USE_STEPS, TALK_BACK_TO_STEP, STEP_SENT_LINE, EDITOR_BUSY_LINE } from "../logic/chat-steps.js";
 import { isOpenRouter } from "../logic/settings-flow.js";
@@ -23,7 +24,7 @@ const chatHeading = document.getElementById("chat-heading");
 let getChosenKind = () => null; // set by initChat: the kind picked on the home screen
 let useStepsInEditor = () => false; // set by initChat: opens the steps editor with these lines; false when it cannot
 let chatBack = null; // set when the chat was opened from a step: { focusAfter } for "Back to my step"
-let chat = null; // the open chat: { id, kind, title, startedOn, usedOn, items: [{ who, text, flagged? }], step? } (step is in memory only, never saved)
+let chat = null; // the open chat: { id, kind, title, startedOn, usedOn, items: [{ who, text, flagged? }], step?, useAssignment? } (step and useAssignment are in memory only, never saved)
 let chatView = "chat"; // "chat" or "list" (My chats)
 let chatCarry = null; // an older chat offered above a fresh one
 let chatBusy = false;
@@ -43,7 +44,21 @@ function currentChatHelper() {
 
 function blankChat(kind) {
   const now = new Date().toISOString();
-  return { id: `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, kind, title: "", startedOn: now, usedOn: now, items: [] };
+  // useAssignment: this chat may send the saved assignment text (until Clear). In memory only.
+  return { id: `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, kind, title: "", startedOn: now, usedOn: now, items: [], useAssignment: true };
+}
+
+// The assignment text and class saved with the student's steps, or null when there is none. Read when it is
+// shown or sent, so it is always the current work's (design/talk-assignment-context.md).
+function savedAssignment() {
+  const work = loadWork().work;
+  const assignment = normalizeAssignment(work?.assignment);
+  return assignment === "" ? null : { assignment, className: work.classLabel ?? "" };
+}
+
+// What to send with the next message: the saved assignment while this chat is still about it, else nothing extra.
+function aboutToSend() {
+  return chat?.useAssignment === true ? (savedAssignment() ?? {}) : {};
 }
 
 // The kind saved with the student's steps, else the one chosen on the paste screen.
@@ -111,7 +126,7 @@ function openChatScreen() {
   chatView = "chat";
   const [recent] = loadChats();
   if (recent && isToday(recent.usedOn)) {
-    chat = { ...recent, items: recent.items.map((item) => ({ ...item })) };
+    chat = { ...recent, items: recent.items.map((item) => ({ ...item })), useAssignment: true };
     chatCarry = null;
   } else {
     chat = blankChat(defaultChatKind());
@@ -341,6 +356,20 @@ function buildChat() {
     chatBody.append(row);
   }
 
+  // "Talking about your assignment": shown only while this chat may send the saved assignment text.
+  const assignmentRow = el("p", undefined, { class: "chat-about", id: "chat-assignment" });
+  assignmentRow.append(el("span", TALKING_ABOUT_ASSIGNMENT), " ");
+  const clearAssignment = button(TALK_CLEAR, () => {
+    chat.useAssignment = false;
+    assignmentRow.remove();
+    drawHelper();
+    chatParts?.input.focus();
+  }, "small");
+  clearAssignment.setAttribute("aria-label", ASSIGNMENT_CLEAR_LABEL);
+  assignmentRow.append(clearAssignment);
+  assignmentRow.hidden = !(chat.useAssignment === true && savedAssignment() !== null);
+  chatBody.append(assignmentRow);
+
   const kinds = el("div", undefined, { class: "kind-buttons", role: "group", "aria-label": "What kind of work is this?" });
   const chatKindButtons = [];
   for (const kind of KINDS) {
@@ -361,7 +390,7 @@ function buildChat() {
   const drawHelper = () => {
     const current = currentChatHelper();
     if (goesTo && current) {
-      goesTo.textContent = `Your chats are saved on this device only. Your messages go to the AI service ${where(current)}. Don't type your name or anything private. Replies come from an AI, not a person.${chat.step ? ` ${STEP_SENT_LINE}` : ""}`;
+      goesTo.textContent = `Your chats are saved on this device only. Your messages go to the AI service ${where(current)}. Don't type your name or anything private. Replies come from an AI, not a person.${chat.step ? ` ${STEP_SENT_LINE}` : ""}${assignmentRow.isConnected && !assignmentRow.hidden ? ` ${ASSIGNMENT_SENT_LINE}` : ""}`;
     }
     searchBox.replaceChildren();
     searchBox.hidden = !(current && isOpenRouter(current.url));
@@ -597,7 +626,7 @@ async function sendChat() {
 
   // Settings are read now, so a change made in Settings applies to the next message.
   const mine = loadChatSettings();
-  const result = await askChat(service, key, { kind: chat.kind, guide: guideFor(mine, chat.kind), length: lengthFor(mine, chat.kind), messages: sentMessages(chat.items), search, step: chat.step ?? "" }, chatAbort.signal);
+  const result = await askChat(service, key, { kind: chat.kind, guide: guideFor(mine, chat.kind), length: lengthFor(mine, chat.kind), messages: sentMessages(chat.items), search, step: chat.step ?? "", about: aboutToSend() }, chatAbort.signal);
   clearTimeout(slowNote);
   if (run !== chatRun) {
     return; // Stop, New chat, or Back was pressed: ignore a late answer

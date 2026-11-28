@@ -3,6 +3,7 @@
 // Still working and Stuck never change the steps. Later moves a step to the end.
 import { KINDS } from "./starter-steps.js";
 import { normalizeClassLabel } from "./class-label.js";
+import { normalizeAssignment } from "./assignment.js";
 import { cleanDoneWhen } from "./block-length.js";
 import { splitParts } from "./step-editor.js";
 
@@ -133,5 +134,7 @@ export function normalizeWork(raw) {
   // The kind of work is optional: it lets the chat pre-select it after a refresh.
   const kind = KINDS.some((k) => k.id === raw.kind) ? raw.kind : undefined;
   const classLabel = normalizeClassLabel(raw.classLabel);
-  return { steps, nextId, ...(kind ? { kind } : {}), ...(classLabel ? { classLabel } : {}) };
+  // The pasted assignment is optional too (design/talk-assignment-context.md); damaged text is left out.
+  const assignment = normalizeAssignment(raw.assignment);
+  return { steps, nextId, ...(kind ? { kind } : {}), ...(classLabel ? { classLabel } : {}), ...(assignment ? { assignment } : {}) };
 }

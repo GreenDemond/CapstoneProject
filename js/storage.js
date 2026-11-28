@@ -3,6 +3,7 @@
 // key and the app starts fresh. Nothing here ever throws to the screen.
 import { emptyProfile, normalizeProfile } from "./logic/profile.js";
 import { normalizeServices } from "./logic/ai-services.js";
+import { normalizeAssignment } from "./logic/assignment.js";
 import { normalizeWork } from "./logic/work.js";
 import { normalizeClassLabel } from "./logic/class-label.js";
 import { normalizeHandledOn } from "./logic/return-visit.js";
@@ -257,7 +258,7 @@ export function loadWork(storage = defaultStorage()) {
 }
 
 export function saveWork(work, savedOn = new Date().toISOString(), storage = defaultStorage()) {
-  return saveSection("work", work === null ? null : { steps: work.steps, nextId: work.nextId, savedOn, ...(work.kind ? { kind: work.kind } : {}), ...(normalizeClassLabel(work.classLabel) ? { classLabel: normalizeClassLabel(work.classLabel) } : {}) }, storage);
+  return saveSection("work", work === null ? null : { steps: work.steps, nextId: work.nextId, savedOn, ...(work.kind ? { kind: work.kind } : {}), ...(normalizeClassLabel(work.classLabel) ? { classLabel: normalizeClassLabel(work.classLabel) } : {}), ...(normalizeAssignment(work.assignment) ? { assignment: normalizeAssignment(work.assignment) } : {}) }, storage);
 }
 
 // The day the weekly look-back card was last dealt with (Take a look, Not now, or the first visit).

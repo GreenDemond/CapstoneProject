@@ -422,6 +422,11 @@ export function getClassLabel() {
   return normalizeClassLabel(classInput.value);
 }
 
+// The pasted assignment, kept with the steps when they are started so Talk can know what the work is about.
+export function getAssignmentText() {
+  return textBox.value;
+}
+
 // The weekly look-back card: one quiet card, at most once a week, with no AI and no counts of days away.
 const lookbackCard = document.getElementById("lookback-card");
 const lookbackOpen = document.getElementById("lookback-open");
