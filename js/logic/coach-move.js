@@ -48,6 +48,20 @@ export const MOVES = {
     minWord: 5,
     fallback: "What is the very first small thing this step asks you to do?",
   },
+  tidyQuestion: {
+    rules:
+      "Rewrite the student's three lines into one clear question they could ask a teacher. Keep their words. Rewrite only: do not answer, hint at, explain or guess. Add no name, number, date or fact. Under 30 words. Plain text, one line, ending in a question mark. If you cannot rewrite it without adding anything, reply NOTHING.",
+    ask: "Rewrite these lines as one question for a teacher.",
+    shape: "askLine",
+    starts: [],
+    allow: [
+      "could", "would", "you", "please", "tell", "say", "help", "what", "how", "why", "which", "where", "when", "the", "and", "about", "with", "for", "because", "since",
+      "this", "that", "was", "are", "does", "did", "not", "can", "here", "there", "have", "has", "from", "into", "than", "then", "but", "also", "may", "might", "think", "tried", "try",
+    ],
+    maxWords: 30,
+    minWord: 3,
+    fallback: "Your words are unchanged.",
+  },
   settingFollowUp: {
     rules:
       "The student tried a work-block length and said it felt too long or too short. Reply with exactly one question, under 15 words, suggesting they try the new length next time. Name only the new length and no other number. Do not mention attention or focus.",
@@ -163,7 +177,7 @@ function wordCount(text) {
 //   { outcome: "trustedAdult" }     the AI said the safety word
 //   { outcome: "fallback", why }    use the move's own fixed line ("empty" or "shape")
 // source: the student's own text the line may borrow words from (with the move's allow list).
-export function checkReply(reply, moveKey, { source = "", target = null } = {}) {
+export function checkReply(reply, moveKey, { source = "", target = null, mustUse = [] } = {}) {
   const move = MOVES[moveKey];
   if (!move || typeof reply !== "string") {
     return { outcome: "fallback", why: "empty" };
@@ -186,7 +200,9 @@ export function checkReply(reply, moveKey, { source = "", target = null } = {}) 
     return { outcome: "nothing" };
   }
   const shape = { outcome: "fallback", why: "shape" };
-  if ([...text].length > STEP_LENGTH || looksFinished(text, "short") || hasLongQuote(text)) {
+  // A question for a person can be longer than a step.
+  const cap = move.shape === "askLine" ? Math.max(STEP_LENGTH, 300) : STEP_LENGTH;
+  if ([...text].length > cap || looksFinished(text, "short") || hasLongQuote(text)) {
     return shape;
   }
   if (move.shape === "question") {
@@ -194,6 +210,9 @@ export function checkReply(reply, moveKey, { source = "", target = null } = {}) 
     if (!text.endsWith("?") || !allowed.has(firstWordLetters(text))) {
       return shape;
     }
+  }
+  if (move.shape === "askLine" && (text.split("?").length !== 2 || !text.endsWith("?") || hasColonSentence(text))) {
+    return shape;
   }
   if (move.maxWords > 0 && wordCount(text) > move.maxWords) {
     return shape;
@@ -203,6 +222,13 @@ export function checkReply(reply, moveKey, { source = "", target = null } = {}) 
   }
   if (moveKey === "settingFollowUp" && !namesOnly(target, text)) {
     return shape;
+  }
+  // It must still use the student's own words (a word of 4+ letters from what they do not get).
+  if (mustUse.length > 0) {
+    const mine = new Set(mustUse);
+    if (!wordsOf(text, 4).some((word) => mine.has(word))) {
+      return shape;
+    }
   }
   return { outcome: "line", text };
 }
@@ -365,5 +391,40 @@ export function followUpFor(minutes, answer) {
     fixed: followUpFixed(to),
     facts: names.map((name, i) => factLine(name, texts[i])),
     source: texts.join(" "),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Tidy my question (C6): the Stuck sheet's three "Ask a person" boxes become one clear question, using only
+// the student's own words. Nothing changes until the student taps Use this.
+
+export const TIDY_BUTTON = "Tidy it";
+export const TIDY_THINKING = "Tidying...";
+export const TIDY_USE = "Use this";
+export const TIDY_USING = "This one will be copied. Your boxes stay as they are.";
+export const TIDY_OFFER = "A tidier way to say it:";
+export const MAX_TIDIES = 2;
+
+// Shown when the AI cannot tidy it, whatever the reason.
+export function tidyUnchangedLine() {
+  return MOVES.tidyQuestion.fallback;
+}
+
+// The Tidy it button shows when a helper is ready, the "I don't get" box has words, fewer than two tidies were
+// made on this step, and none is in flight.
+export function canTidy({ helperReady, dontGet, tidies = 0, busy = false }) {
+  return Boolean(helperReady) && String(dontGet ?? "").trim() !== "" && tidies < MAX_TIDIES && !busy;
+}
+
+// The facts: the step (up to 200 characters), what was tried and what is not understood (up to 300 each),
+// each only when written. source: all three boxes together. mustUse: the 4+ letter words of "I don't get".
+export function tidyFacts({ on = "", tried = "", dontGet = "" }) {
+  const one = (text, max) => String(text ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  const parts = [one(on, STEP_LENGTH), one(tried, 300), one(dontGet, 300)];
+  const labels = [FACT_LABELS.step, FACT_LABELS.tried, FACT_LABELS.dontGet];
+  return {
+    facts: parts.map((text, i) => factLine(labels[i], text)).filter((line) => line !== null),
+    source: parts.join(" "),
+    mustUse: [...new Set(wordsOf(parts[2], 4))],
   };
 }

@@ -141,7 +141,7 @@ export async function askService(service, key, { text, kind, className = "", cou
 // { fallback: true } (use the move's fixed line: any failure, an empty reply, or a reply that fails its checks)
 // or { aborted: true }. A failure is never turned into a message that blames the student.
 // facts: the quoted fact lines; source: the student's own text the line may borrow words from.
-export async function askMove(service, key, { moveKey, facts, source = "", target = null }, signal) {
+export async function askMove(service, key, { moveKey, facts, source = "", target = null, mustUse = [] }, signal) {
   const result = await postWithThinking(service, key, buildMoveBody({ model: service.model, moveKey, facts }), signal);
   if (result.failed === "aborted") {
     return { aborted: true };
@@ -149,7 +149,7 @@ export async function askMove(service, key, { moveKey, facts, source = "", targe
   if (result.failed || !result.response.ok || result.badBody) {
     return { fallback: true };
   }
-  const checked = checkReply(result.data?.choices?.[0]?.message?.content, moveKey, { source, target });
+  const checked = checkReply(result.data?.choices?.[0]?.message?.content, moveKey, { source, target, mustUse });
   if (checked.outcome === "line") {
     return { line: checked.text };
   }

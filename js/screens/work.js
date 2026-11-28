@@ -18,7 +18,7 @@ import { showScreen, setStepsPreviewOpen } from "../ui/screens.js";
 import { LOOKUP_ENABLED } from "../lookup-config.js";
 import { openLookup } from "./lookup.js";
 import { coachHelper, runCoachMove } from "../coach-ai.js";
-import { canAskQuestion, stuckFacts, fallbackLine, followUpFor, FOLLOW_UP_THINKING, FOLLOW_UP_DONE } from "../logic/coach-move.js";
+import { canAskQuestion, stuckFacts, fallbackLine, followUpFor, FOLLOW_UP_THINKING, FOLLOW_UP_DONE, canTidy, tidyFacts, tidyUnchangedLine, TIDY_BUTTON, TIDY_THINKING, TIDY_USE, TIDY_USING, TIDY_OFFER } from "../logic/coach-move.js";
 import { TRUSTED_ADULT_LINE } from "../logic/chat.js";
 import { openChatAboutStep, chatReady } from "./chat.js";
 import { TALK_ABOUT_BUTTON } from "../logic/chat-steps.js";
@@ -50,6 +50,14 @@ let coachRun = 0;
 let followUp = null; // null, or { fixed, line (null while thinking) }
 let followUpAbort = null;
 let followUpRun = 0;
+// Tidy my question (design/coach-tidy-question.md). Memory only, per step.
+let tidied = ""; // the AI's tidy question, waiting for Use this
+let tidyUsing = false;
+let tidyNote = "";
+let tidies = 0;
+let tidyBusy = false;
+let tidyAbort = null;
+let tidyRun = 0;
 let parked = [];
 let recalls = [];
 let parkOpen = false;
@@ -252,6 +260,93 @@ async function startFollowUp(minutes, answer) {
   }
 }
 
+function resetTidy() {
+  tidyRun += 1;
+  tidyAbort?.abort();
+  tidyAbort = null;
+  tidied = "";
+  tidyUsing = false;
+  tidyNote = "";
+  tidies = 0;
+  tidyBusy = false;
+}
+
+// Editing any box goes back to the student's own words and drops the tidy one.
+function dropTidy() {
+  tidyRun += 1; // an answer for words that have changed is dropped
+  tidyAbort?.abort();
+  tidyAbort = null;
+  tidyBusy = false;
+  tidied = "";
+  tidyUsing = false;
+  tidyNote = "";
+}
+
+function fillTidy(holder) {
+  holder.replaceChildren();
+  const helper = coachHelper();
+  if (tidied !== "") {
+    holder.append(el("p", TIDY_OFFER, { class: "hint" }), el("p", tidied, { class: "gentle", id: "tidy-result", tabindex: "-1" }));
+    if (tidyUsing) {
+      holder.append(el("p", TIDY_USING, { class: "hint", role: "status" }));
+    } else {
+      const use = button(TIDY_USE, () => {
+        tidyUsing = true;
+        fillTidy(holder);
+        holder.querySelector("#tidy-result")?.focus();
+      }, "small");
+      use.id = "tidy-use";
+      holder.append(use);
+    }
+    return;
+  }
+  if (tidyBusy) {
+    holder.append(el("p", TIDY_THINKING, { class: "hint", role: "status", id: "tidy-status", tabindex: "-1" }));
+    return;
+  }
+  if (canTidy({ helperReady: helper !== null, dontGet: askDontGet, tidies })) {
+    const tidy = button(TIDY_BUTTON, () => runTidy(holder), "small");
+    tidy.id = "tidy-ask";
+    holder.append(tidy, " ", el("span", `Your three lines go to ${helper.label}.`, { class: "hint" }));
+  }
+  if (tidyNote !== "") {
+    holder.append(el("p", tidyNote, { class: "hint", role: "status", id: "tidy-status", tabindex: "-1" }));
+  }
+}
+
+async function runTidy(holder) {
+  if (!canTidy({ helperReady: coachHelper() !== null, dontGet: askDontGet, tidies, busy: tidyBusy })) {
+    return;
+  }
+  tidies += 1;
+  tidyBusy = true;
+  tidyNote = "";
+  const run = tidyRun;
+  const abort = new AbortController();
+  tidyAbort = abort;
+  fillTidy(holder);
+  holder.querySelector("#tidy-status")?.focus();
+  const { facts, source, mustUse } = tidyFacts({ on: askOn, tried: askTried, dontGet: askDontGet });
+  const result = await runCoachMove({ moveKey: "tidyQuestion", facts, source, mustUse }, abort.signal);
+  if (run !== tidyRun || result.aborted) {
+    return;
+  }
+  tidyBusy = false;
+  tidyAbort = null;
+  if (result.line) {
+    tidied = result.line;
+    tidyUsing = false;
+  } else if (result.trustedAdult) {
+    tidyNote = TRUSTED_ADULT_LINE;
+  } else {
+    tidyNote = tidyUnchangedLine(); // NOTHING, a failure or a failed check: the student's words are unchanged
+  }
+  if (holder.isConnected) {
+    fillTidy(holder);
+    holder.querySelector("#tidy-result, #tidy-status")?.focus();
+  }
+}
+
 function resetCoach() {
   coachRun += 1; // a late reply for the old step is ignored
   coachAbort?.abort();
@@ -321,6 +416,7 @@ function coachSection(step) {
 
 function resetAsk() {
   resetCoach();
+  resetTidy();
   askOn = null;
   askTried = "";
   askDontGet = "";
@@ -573,9 +669,16 @@ function askSection(step) {
   for (const [id, label, get, set] of boxes) {
     const box = el("textarea", undefined, { id, rows: "2", maxlength: String(MAX_ASK_LENGTH), "aria-label": label });
     box.value = get();
-    box.addEventListener("input", () => set(box.value));
+    box.addEventListener("input", () => {
+      set(box.value);
+      dropTidy();
+      fillTidy(tidyHolder);
+    });
     wrap.append(box);
   }
+  const tidyHolder = el("div", undefined, { class: "tidy" });
+  fillTidy(tidyHolder);
+  wrap.append(tidyHolder);
   const status = el("p", undefined, { class: "gentle", role: "status", id: "ask-status" });
   const copy = button("Copy my question", () => {
     const fields = { on: askOn, tried: askTried, dontGet: askDontGet };
@@ -583,7 +686,7 @@ function askSection(step) {
       announce(status, "Write a little in I tried or I don't get first.");
       return;
     }
-    const question = buildQuestion(fields);
+    const question = tidyUsing && tidied !== "" ? tidied : buildQuestion(fields);
     const showFallback = () => {
       const shown = el("textarea", undefined, { id: "ask-copy-fallback", rows: "4", readonly: "", "aria-label": "Your question, to copy" });
       shown.value = question;
