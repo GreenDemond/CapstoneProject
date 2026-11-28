@@ -2,6 +2,8 @@
 // server function and the browser, so the hints-only and child-safety rules are the same
 // wherever the call is made. No screen or network code here.
 
+import { containsSignal } from "./safety.js";
+
 export const MAX_STEPS = 5;
 export const MAX_STEP_LENGTH = 200;
 export const TRUSTED_ADULT = "TRUSTED_ADULT";
@@ -29,7 +31,7 @@ export function parseSteps(content) {
 
 // Turns the model's reply into { trustedAdult: true } or { steps }, or null if there is nothing usable.
 export function readReply(content) {
-  if (typeof content === "string" && content.includes(TRUSTED_ADULT)) {
+  if (containsSignal(content, TRUSTED_ADULT)) {
     return { trustedAdult: true };
   }
   const steps = parseSteps(content);

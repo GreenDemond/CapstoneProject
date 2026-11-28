@@ -4,6 +4,7 @@
 // These rules are a strong default, not a lock: no wording can force an AI to follow them.
 import { TRUSTED_ADULT } from "./ai-prompt.js";
 import { cleanStep } from "./chat-steps.js";
+import { containsSignal } from "./safety.js";
 
 export const MAX_MESSAGE = 2000; // one message the student types
 export const MAX_SENT = 6000; // all messages sent in one call (oldest dropped first)
@@ -144,7 +145,7 @@ export function readChatReply(data) {
   const choice = data?.choices?.[0];
   const content = choice?.message?.content;
   const cutOff = choice?.finish_reason === "length";
-  if (typeof content === "string" && content.includes(TRUSTED_ADULT)) {
+  if (containsSignal(content, TRUSTED_ADULT)) {
     return { trustedAdult: true };
   }
   if (typeof content !== "string" || content.trim() === "") {
