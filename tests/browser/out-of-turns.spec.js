@@ -23,7 +23,7 @@ test("Test it again on a 429: busy line, no 'other service' sentence with one he
   await standIn(page, { chatStatus: 429, chatBody: { error: { message: "Please wait a minute." } } });
   await page.getByRole("button", { name: /^Manage/ }).click();
   await page.getByRole("button", { name: /^Test .* again/ }).click();
-  const line = page.locator(".setup-message");
+  const line = page.locator(".setup-message", { hasText: BUSY });
   await expect(line).toContainText(BUSY, { timeout: 15000 });
   await expect(line).not.toContainText("try your other service");
   await expect(line).not.toContainText(/too many|quota|credit/i);
@@ -45,9 +45,10 @@ test("Test it again on a 429 with a second ready helper adds the other-service s
   await standIn(page, { chatStatus: 429, chatBody: "not json" });
   await page.getByRole("button", { name: /^Manage First/ }).click();
   await page.getByRole("button", { name: /^Test .* again/ }).click();
-  await expect(page.locator(".setup-message")).toContainText(BUSY + OTHER_SERVICE, { timeout: 15000 });
-  await page.locator(".setup-message details summary").click();
-  await expect(page.locator(".setup-message details")).toContainText("Status: 429");
+  const line = page.locator(".setup-message", { hasText: BUSY });
+  await expect(line).toContainText(BUSY + OTHER_SERVICE, { timeout: 15000 });
+  await line.locator("details summary").click();
+  await expect(line.locator("details")).toContainText("Status: 429");
 });
 
 test("Talk: a 503 says the service had a problem; a 402 from a non-OpenRouter host says nothing about credit; the message comes back", async ({ page }) => {

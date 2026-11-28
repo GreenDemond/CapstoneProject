@@ -27,11 +27,12 @@ async function toTalk(page) {
 }
 
 async function sendHello(page, seen) {
+  const before = seen.chat.length;
   await openScreen(page, "Talk it through");
   await page.getByRole("button", { name: "Essay" }).click();
   await page.getByLabel("Your message").fill("hi");
   await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(page.locator(".chat-ai")).toHaveCount(2);
+  await expect.poll(() => seen.chat.length).toBe(before + 1);
   return JSON.parse(seen.chat.at(-1).body).messages[0].content;
 }
 
@@ -141,7 +142,8 @@ test("a reply that repeats the note is not shown; the fixed line is", async ({ p
   await page.getByLabel("Your message").fill("hi");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.getByText("Let's take one small step. What have you tried so far?")).toBeVisible();
-  await expect(page.getByText("lose track in the middle")).toHaveCount(0);
+  // Scoped to the chat: the About screen's own hint (an example sentence) can still be in the page.
+  await expect(page.locator(".chat-ai").filter({ hasText: "lose track in the middle" })).toHaveCount(0);
 });
 
 test("a wiped browser store gives empty boxes and the switch off (Delete everything itself is covered in the logic tests)", async ({ page }) => {
