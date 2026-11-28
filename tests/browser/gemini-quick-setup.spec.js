@@ -19,8 +19,9 @@ test("Gemini: no address to type, 3 steps with a safe link, then done with the s
   const steps = page.locator("#gemini-steps");
   await expect(steps.locator("ol > li")).toHaveCount(3);
   await expect(steps).toContainText("Get API key");
-  await expect(steps).toContainText("Google may have renamed these buttons.");
-  await expect(page.locator("#gemini-privacy")).toContainText("What you type to Gemini goes to Google");
+  await expect(steps).toContainText("Buttons may be named differently.");
+  await expect(page.locator("#gemini-privacy")).toContainText("What you type goes to Google");
+  await expect(page.locator("#gemini-blocked")).toContainText("If Google says no, that's okay. The built-in steps work the same.");
   const link = steps.getByRole("link", { name: "Open Google AI Studio" });
   await expect(link).toHaveCount(1);
   await expect(link).toHaveAttribute("href", "https://aistudio.google.com/apikey");

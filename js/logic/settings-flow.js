@@ -8,15 +8,15 @@ export const GOOGLE_KEY_PAGE = "https://aistudio.google.com/apikey";
 
 // The three steps shown on the key step for Google (design/gemini-quick-setup.md).
 export const GEMINI_STEPS = [
-  "Open Google AI Studio and sign in with a Google account (an adult's account).",
+  "Open Google AI Studio and sign in.",
   "Choose Get API key, then Create API key.",
   "Copy the key and paste it below.",
 ];
 export const GEMINI_LINK_TEXT = "Open Google AI Studio";
-export const GEMINI_LINK_HINT = "This opens Google's website in a new tab.";
-export const GEMINI_RENAMED = "Google may have renamed these buttons.";
-export const GEMINI_PRIVACY =
-  "What you type to Gemini goes to Google. Free plans may use it to improve Google's products. Don't type your name or anything private. This is for you and Ben, not for classmates. Check Google's current terms.";
+export const GEMINI_LINK_HINT = "Opens Google's site in a new tab.";
+export const GEMINI_RENAMED = "Buttons may be named differently.";
+export const GEMINI_BLOCKED = "If Google says no, that's okay. The built-in steps work the same.";
+export const GEMINI_PRIVACY = "What you type goes to Google. Don't type your name or private things. Check Google's terms.";
 export const GOOGLE_BUSY = "Gemini says you've used the free quota for now. Wait a bit and try again.";
 
 export function isGoogle(chatUrl) {

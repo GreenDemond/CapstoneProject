@@ -25,6 +25,7 @@ import {
   GEMINI_LINK_TEXT,
   GEMINI_LINK_HINT,
   GEMINI_RENAMED,
+  GEMINI_BLOCKED,
   GEMINI_PRIVACY,
   GOOGLE_KEY_PAGE,
 } from "./logic/settings-flow.js";
@@ -347,7 +348,7 @@ function renderServiceStep() {
     { class: "choices" },
     el("legend", { class: "visually-hidden", text: "Which service?" }),
     radioOption("service-openrouter", "OpenRouter", "A popular service with many AIs. You need a key. An adult may need to make the account.", flow.provider === "openrouter"),
-    radioOption("service-gemini", "Google Gemini", "Google's AI. You need a key from a Google account. An adult may need to make it.", flow.provider === "google"),
+    radioOption("service-gemini", "Google Gemini", "Google's AI. Needs a key from your Google account.", flow.provider === "google"),
     radioOption("service-other", "Another service", "An AI on a computer or service you already have.", flow.provider === "other"),
   );
   const addressInput = el("input", { id: "flow-address", type: "text", autocomplete: "off", spellcheck: "false", value: flow.address });
@@ -503,6 +504,7 @@ function renderKeyStep() {
           el("li", { text: GEMINI_STEPS[2] }),
         ),
         el("p", { class: "hint", text: GEMINI_RENAMED }),
+        el("p", { class: "hint", id: "gemini-blocked", text: GEMINI_BLOCKED }),
         el("p", { class: "hint", id: "gemini-privacy", text: GEMINI_PRIVACY }),
       )
     : null;
