@@ -8,7 +8,7 @@ Port of the iPhone's C5 (`ios/design/slices/C5-weekly-reflection.md`; `coach.mov
 
 ## What the student sees and does
 
-1. On **What I did**, under "Your week", a section **Two questions about your week**: "What helped this week?" and "One thing to try next week?" Each has a box (300 characters). A line says both are optional and the words stay on this device.
+1. On **What I did**, under "Your week", a section **Two questions for this week**: "What helped this week?" and "One thing to try next week?" Each has a box (300 characters). A line says both are optional and the words stay on this device.
 2. **Done** saves what was written, as one line per answer, and shows the fixed line **Noted. Same two questions next week.** Nothing is read by an AI and nothing is sent anywhere. The boxes clear after a save.
 3. With both boxes empty, Done saves nothing and says "Nothing was written, so nothing was saved. You can come back to these any time."
 4. The saved lines show in **What the app remembers** under "My answers about my week", each with its own Delete, and go with Delete all and Delete everything.
@@ -39,7 +39,7 @@ Nothing.
 
 ## Student-visible wording (for the parent's okay)
 
-- Two questions about your week
+- Two questions for this week
 - What helped this week? / One thing to try next week?
 - Both are optional. Write in one or both. Your words stay on this device.
 - Done

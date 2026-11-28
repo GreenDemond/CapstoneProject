@@ -2,7 +2,7 @@
 // Two optional questions about the week, answered in the student's own words and kept on the device as
 // lines the student can delete. The reply is a fixed line: no AI reads the answers in this version.
 
-export const REFLECT_HEADING = "Two questions about your week";
+export const REFLECT_HEADING = "Two questions for this week";
 export const REFLECT_HELPED_QUESTION = "What helped this week?";
 export const REFLECT_TRY_QUESTION = "One thing to try next week?";
 export const REFLECT_HINT = "Both are optional. Write in one or both. Your words stay on this device.";

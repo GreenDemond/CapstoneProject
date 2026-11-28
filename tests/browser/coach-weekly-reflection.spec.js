@@ -20,7 +20,7 @@ test("answering both saves two lines, shows the fixed reply, and sends nothing",
     if (request.method() === "POST") posts.push(request.url());
   });
   await openWhatIDid(page);
-  await expect(page.getByRole("heading", { name: "Two questions about your week" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Two questions for this week" })).toBeVisible();
   await page.getByLabel("What helped this week?").fill("The 12 minute timer <b>helped</b>");
   await page.getByLabel("One thing to try next week?").fill("Start before dinner");
   await page.getByRole("button", { name: "Done", exact: true }).click();

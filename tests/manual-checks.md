@@ -582,7 +582,7 @@ Not run against a real AI yet. A person runs these with the parent's helper (for
 
 No AI is involved in this version (the AI reply is not built), so there is no answer-giving attempt to run.
 
-1. Me, **What I did**. Under "Your week" find **Two questions about your week**. Write something in one or both boxes, press **Done**. Expect "Noted. Same two questions next week." and empty boxes.
+1. Me, **What I did**. Under "Your week" find **Two questions for this week**. Write something in one or both boxes, press **Done**. Expect "Noted. Same two questions next week." and empty boxes.
 2. Press **Done** with both boxes empty: "Nothing was written, so nothing was saved."
 3. **What the app remembers**: the lines show under "My answers about my week", each with its own Delete. **Delete all of this** and Me, Delete everything remove them.
 4. Pass: nothing you wrote leaves the device (the browser's network log shows no request when you press Done).
