@@ -134,7 +134,7 @@ export async function askService(service, key, text, kind, signal) {
 
 export const SEARCH_NEEDS_CREDIT = "Web search needs credit on your OpenRouter account. Untick Search the web to keep chatting for free.";
 
-// One chat turn. Returns { text, cutOff }, { empty, cutOff }, { trustedAdult }, { aborted }, or { error }.
+// One chat turn. Returns { text, cutOff }, { empty, cutOff }, { trustedAdult }, { answerRefused }, { aborted }, or { error }.
 export async function askChat(service, key, { kind, guide, length, messages, search = false, step = "" }, signal) {
   const result = await postWithThinking(service, key, buildChatRequest({ model: service.model, kind, guide, length, messages, search, step }), signal);
   if (result.failed === "aborted") {
@@ -156,7 +156,7 @@ export async function askChat(service, key, { kind, guide, length, messages, sea
     return { error: "The service answered in a way the app doesn't understand." };
   }
   const data = result.data;
-  const reply = readChatReply(data);
+  const reply = readChatReply(data, length);
   return result.effortRefused ? { ...reply, effortRefused: true } : reply;
 }
 

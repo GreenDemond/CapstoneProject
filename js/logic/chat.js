@@ -5,6 +5,7 @@
 import { TRUSTED_ADULT } from "./ai-prompt.js";
 import { cleanStep } from "./chat-steps.js";
 import { containsSignal } from "./safety.js";
+import { looksFinished } from "./answer-guard.js";
 
 export const MAX_MESSAGE = 2000; // one message the student types
 export const MAX_SENT = 6000; // all messages sent in one call (oldest dropped first)
@@ -139,9 +140,10 @@ function sourcesFrom(message) {
 }
 
 // Turns a service's answer into one of:
-// { trustedAdult: true }, { text, cutOff, sources: [{ url, title }] }, or { empty: true, cutOff } (nothing visible came back).
+// { trustedAdult: true }, { answerRefused: true } (the reply looked like finished work), { text, cutOff, sources: [{ url, title }] },
+// or { empty: true, cutOff } (nothing visible came back).
 // cutOff is true only when the service says it stopped because of its length limit.
-export function readChatReply(data) {
+export function readChatReply(data, length = DEFAULT_LENGTH) {
   const choice = data?.choices?.[0];
   const content = choice?.message?.content;
   const cutOff = choice?.finish_reason === "length";
@@ -150,6 +152,9 @@ export function readChatReply(data) {
   }
   if (typeof content !== "string" || content.trim() === "") {
     return { empty: true, cutOff };
+  }
+  if (looksFinished(content.trim(), length)) {
+    return { answerRefused: true };
   }
   return { text: content.trim(), cutOff, sources: sourcesFrom(choice.message) };
 }

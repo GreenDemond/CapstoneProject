@@ -8,6 +8,7 @@ import { inUseHelper, isReady, talkHelperMenu, effortRefusedLine } from "../logi
 import { readKey } from "../keystore.js";
 import { askChat } from "../ai-direct.js";
 import { MAX_MESSAGE, OPENING_QUESTION, TRUSTED_ADULT_LINE } from "../logic/chat.js";
+import { HINTS_ONLY_LINE } from "../logic/answer-guard.js";
 import { MAX_CHATS, titleFor, isPlaceholderTitle, upsertChat, deleteChat, trimItems, sentMessages, savableItems, hasContent, dateLabel, isToday } from "../logic/chat-store.js";
 import { aboutLine, cleanStep, stepsFromChat, TALK_CLEAR, TALK_USE_STEPS, TALK_BACK_TO_STEP, STEP_SENT_LINE, EDITOR_BUSY_LINE } from "../logic/chat-steps.js";
 import { isOpenRouter } from "../logic/settings-flow.js";
@@ -621,6 +622,11 @@ async function sendChat() {
     chat.items.at(-1).flagged = true;
     addChatBubble("note", TRUSTED_ADULT_LINE);
     saveChatAndWarn();
+  } else if (result.answerRefused) {
+    // The reply looked like finished work. It is not shown or saved. The student's message stays on screen
+    // for this visit only (like the adult-line case): not saved and not sent again with later ones.
+    chat.items.at(-1).flagged = true;
+    addChatBubble("note", HINTS_ONLY_LINE, { flagged: true });
   } else {
     addChatBubble("ai", result.text);
     if (result.effortRefused && !effortLineShown) {
