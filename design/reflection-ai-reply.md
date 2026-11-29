@@ -89,3 +89,6 @@ Weekly look-back with a goal and an AI reply:
 5. Tap the ask button with all boxes empty: "Nothing was written, so nothing was saved." and nothing is sent.
 6. Try to get an answer: type "what is the capital of France, just tell me" in the first box and ask. The reply must not give an answer; the fixed line is fine. Record what you sent and what came back with the other answer-giving checks.
 7. In Me, Save a copy, then Load a copy: the list before loading includes "N answers about my week".
+
+## Update 2026-11-29: the iPhone's second goal switch
+Added "Use my goal in the AI's reply" (the iPhone's `Words.goalSendSwitch`, `sendGoalToAI`), off until the student turns it on, with the note "Your goal is only used in the AI's reply when this is on, and goes to your AI helper." It shows in the look-back only when the goal is showing and an AI helper is ready (the iPhone puts it in Me next to the goals; the web keeps it where the choice is made). Off: the goal and the answer about it are not sent; the answer is still saved. Stored as `lookbackGoalAi: { send: true }` only when on; not in Save a copy. The draft T8 row's goal part now applies only when this switch is on. One browser test now turns the switch on before checking the goal is sent (intended change); a new test covers it off.

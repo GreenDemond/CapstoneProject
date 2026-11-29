@@ -14,7 +14,11 @@ export const REFLECT_HEADING_SAVED = "My answers about my week";
 export const REFLECT_TOWARD_QUESTION = "Did anything you did this week connect to your goal?";
 export const REFLECT_TOWARD_LABEL = "Toward my goal";
 export const REFLECT_SHOW_GOAL = "Show my goal here";
-export const REFLECT_SHOW_NOTE = "Shows your goal on this screen. If you ask an AI helper for a reply, your goal goes with your answers.";
+export const REFLECT_SHOW_NOTE = "Shows your goal on this screen.";
+// The iPhone's second switch (Words.goalSendSwitch / goalSendNote): off until the student turns it on, so a goal never
+// reaches an AI unless they choose that.
+export const REFLECT_SEND_GOAL = "Use my goal in the AI's reply";
+export const REFLECT_SEND_NOTE = "Your goal is only used in the AI's reply when this is on, and goes to your AI helper.";
 export const REFLECT_THINKING = "Thinking about what you said";
 export const REFLECT_FROM_AI = "A reply from your AI helper. It is not saved.";
 export const MAX_REFLECTIONS = 40;

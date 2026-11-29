@@ -245,3 +245,17 @@ test("the new words have no shame, praise, score, streak, progress or comparison
   ];
   for (const word of banned) assert.ok(!words.includes(word), word);
 });
+
+test("Use my goal in the AI's reply is off unless exactly true was saved, and off removes it", async () => {
+  const { loadSendGoal, saveSendGoal } = await import("../../js/storage.js");
+  const data = new Map();
+  const storage = { getItem: (k) => (data.has(k) ? data.get(k) : null), setItem: (k, v) => data.set(k, String(v)), removeItem: (k) => data.delete(k), get length() { return data.size; }, key: (i) => [...data.keys()][i] ?? null };
+  assert.equal(loadSendGoal(storage), false);
+  assert.equal(saveSendGoal(true, storage), true);
+  assert.equal(loadSendGoal(storage), true);
+  assert.equal(saveSendGoal(false, storage), true);
+  assert.equal(loadSendGoal(storage), false);
+  storage.setItem("focusapp.v1", JSON.stringify({ schemaVersion: 1, lookbackGoalAi: { send: "yes" } }));
+  assert.equal(loadSendGoal(storage), false);
+  assert.equal(loadSendGoal(null), false);
+});

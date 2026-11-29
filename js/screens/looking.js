@@ -6,14 +6,14 @@ import { blockAnswerLine, removeBlockAnswerAt, BLOCK_ANSWERS_HEADING } from "../
 import { removeItem } from "../logic/work-extras.js";
 import {
   REFLECT_HEADING, REFLECT_HELPED_QUESTION, REFLECT_TRY_QUESTION, REFLECT_HINT, REFLECT_DONE, REFLECT_FIXED_REPLY, REFLECT_NOTHING_LINE, REFLECT_HEADING_SAVED,
-  REFLECT_TOWARD_QUESTION, REFLECT_SHOW_GOAL, REFLECT_SHOW_NOTE, REFLECT_THINKING, REFLECT_FROM_AI,
+  REFLECT_TOWARD_QUESTION, REFLECT_SHOW_GOAL, REFLECT_SHOW_NOTE, REFLECT_SEND_GOAL, REFLECT_SEND_NOTE, REFLECT_THINKING, REFLECT_FROM_AI,
   MAX_REFLECTION_LENGTH, addReflections, removeReflection, reflectionLine, lookBackGoal, reflectGoalLine,
 } from "../logic/reflection.js";
 import { reflectionFacts } from "../logic/coach-move.js";
 import { TRUSTED_ADULT_LINE } from "../logic/chat.js";
 import { coachHelper, runCoachMove } from "../coach-ai.js";
 import {
-  loadMoments, saveMoments, loadHelps, saveHelps, loadParked, saveParked, loadRecall, saveRecall, loadCourses, saveCourses, loadBlockAnswers, saveBlockAnswers, loadReflections, saveReflections, deleteRemembered, loadShowGoal, saveShowGoal, loadProfileState,
+  loadMoments, saveMoments, loadHelps, saveHelps, loadParked, saveParked, loadRecall, saveRecall, loadCourses, saveCourses, loadBlockAnswers, saveBlockAnswers, loadReflections, saveReflections, deleteRemembered, loadShowGoal, saveShowGoal, loadSendGoal, saveSendGoal, loadProfileState,
 } from "../storage.js";
 import { profileNotes, deleteProfileNote } from "./profile.js";
 import { el, button, announce } from "../ui/dom.js";
@@ -105,12 +105,26 @@ function reflectionSection() {
     row.append(tick, el("label", REFLECT_SHOW_GOAL, { for: "reflect-show-goal" }));
     wrap.append(row, el("p", REFLECT_SHOW_NOTE, { class: "hint", id: "reflect-show-note" }));
   }
-  const reply = el("p", undefined, { class: "gentle", role: "status", id: "reflect-reply", tabindex: "-1" });
   const helper = coachHelper();
+  if (goal !== null && helper) {
+    // Only when the goal shows and an AI could get it: the student's own choice, off at first (as on the iPhone).
+    const row = el("p", undefined, { class: "chat-search" });
+    const send = el("input", undefined, { type: "checkbox", id: "reflect-send-goal", "aria-describedby": "reflect-send-note" });
+    send.checked = loadSendGoal();
+    send.addEventListener("change", () => {
+      saveSendGoal(send.checked);
+      render();
+      document.getElementById("reflect-send-goal")?.focus();
+    });
+    row.append(send, el("label", REFLECT_SEND_GOAL, { for: "reflect-send-goal" }));
+    wrap.append(row, el("p", REFLECT_SEND_NOTE, { class: "hint", id: "reflect-send-note" }));
+  }
+  const goalForAi = goal !== null && loadSendGoal() ? goal : null;
+  const reply = el("p", undefined, { class: "gentle", role: "status", id: "reflect-reply", tabindex: "-1" });
   wrap.append(button(REFLECT_DONE, () => finishReflection(false), "primary"));
   if (helper) {
     wrap.append(" ", button(`Done, and ask ${helper.label} for a reply`, () => finishReflection(true)));
-    wrap.append(el("p", `Sends to ${helper.label}: your answers${goal !== null ? " and your goal" : ""}.`, { class: "hint", id: "reflect-sends" }));
+    wrap.append(el("p", `Sends to ${helper.label}: your answers${goalForAi !== null ? " and your goal" : ""}.`, { class: "hint", id: "reflect-sends" }));
   }
   wrap.append(reply);
   if (reflectBusy) {
@@ -147,7 +161,9 @@ async function finishReflection(ask) {
     document.getElementById("reflect-reply")?.focus();
     return;
   }
-  const request = ask ? reflectionFacts({ ...answers, goal }) : null;
+  // The goal and the answer about it go to the AI only when "Use my goal in the AI's reply" is on.
+  const goalForAi = goal !== null && loadSendGoal() ? goal : null;
+  const request = ask ? reflectionFacts({ ...answers, toward: goalForAi === null ? "" : answers.toward, goal: goalForAi }) : null;
   reflectHelped = "";
   reflectTry = "";
   reflectToward = "";

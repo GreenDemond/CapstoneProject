@@ -29,6 +29,10 @@ test("with a goal, a helper and a tap: the goal shows, the AI line shows, the wo
   await setGoals(page, { month: "Finish the essay", week: "Read chapter 3", today: "Page one" });
   await openWhatIDid(page);
   await expect(page.locator("#reflect-goal")).toHaveText("Your goal: Read chapter 3");
+  // "Use my goal in the AI's reply" is off at first (as on the iPhone); the student turns it on.
+  await expect(page.getByLabel("Use my goal in the AI's reply")).not.toBeChecked();
+  await expect(page.getByText("Sends to ai.example.test: your answers.")).toBeVisible();
+  await page.getByLabel("Use my goal in the AI's reply").check();
   await expect(page.getByText("Sends to ai.example.test: your answers and your goal.")).toBeVisible();
   await page.getByLabel("What helped this week?").fill("talking it through");
   await page.getByLabel("Did anything you did this week connect to your goal?").fill("I read two pages");
@@ -123,4 +127,28 @@ test("empty boxes with a helper: the ask button says nothing was written and sen
   await expect(page.locator("#reflect-reply")).toContainText("Nothing was written");
   expect(seen.chat).toHaveLength(0);
   expect(await section(page, "reflections")).toBeNull();
+});
+
+test("with Use my goal in the AI's reply off, the goal and the goal answer stay on the device; the answer is still saved", async ({ page }) => {
+  const seen = await withHelper(page, { content: GOOD });
+  await setGoals(page, { week: "Read chapter 3" });
+  await openWhatIDid(page);
+  await expect(page.getByLabel("Use my goal in the AI's reply")).not.toBeChecked();
+  await page.getByLabel("What helped this week?").fill("talking it through");
+  await page.getByLabel("Did anything you did this week connect to your goal?").fill("I read two pages");
+  await page.getByRole("button", { name: "Done, and ask ai.example.test for a reply" }).click();
+  await expect(page.locator("#reflect-reply")).toHaveText(GOOD);
+  const body = JSON.stringify(lastRequest(seen));
+  expect(body).toContain("talking it through");
+  expect(body).not.toContain("Read chapter 3");
+  expect(body).not.toContain("I read two pages");
+  await page.getByRole("button", { name: "What the app remembers" }).click();
+  await expect(page.getByText("Toward my goal: I read two pages")).toBeVisible();
+  // Remembered after a reload once turned on.
+  await page.reload();
+  await openScreen(page, "What I did");
+  await page.getByLabel("Use my goal in the AI's reply").check();
+  await page.reload();
+  await openScreen(page, "What I did");
+  await expect(page.getByLabel("Use my goal in the AI's reply")).toBeChecked();
 });

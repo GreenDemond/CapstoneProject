@@ -246,6 +246,22 @@ export function saveShowGoal(show, storage = defaultStorage()) {
   return saveSection("lookbackGoal", show === false ? { show: false } : null, storage);
 }
 
+// "Use my goal in the AI's reply" (the iPhone's sendGoalToAI): off unless exactly true was saved. Only on is stored.
+export function loadSendGoal(storage = defaultStorage()) {
+  if (!storage) {
+    return false;
+  }
+  try {
+    return readSection(storage, "lookbackGoalAi")?.send === true;
+  } catch {
+    return false;
+  }
+}
+
+export function saveSendGoal(send, storage = defaultStorage()) {
+  return saveSection("lookbackGoalAi", send === true ? { send: true } : null, storage);
+}
+
 // Whether the first-visit welcome note was hidden (design/tabs-w3.md). Anything that is not exactly true loads as not seen.
 export function loadWelcomeSeen(storage = defaultStorage()) {
   if (!storage) {
