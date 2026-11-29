@@ -683,3 +683,20 @@ Set up: on the computer that builds the site, run `npm run build:site`, then dep
 2. Follow SETUP.md section 11 with `EVAL_ONLY=safety`: a table of the safety cases, and a file in `eval-results/`. Open it: the key is not in it.
 3. Run the whole set on Gemma (Minimal). Send the agent the table, never the key.
 
+## Coaching memory (web, 2026-11-29)
+Record and What the app remembers:
+1. Me, My profile: add a note and Save. Me, What the app remembers: it is listed under Notes from My profile with "You wrote this" and Delete. Delete it: it goes, also from My profile, and stays gone after a refresh.
+2. The intro says the AI sees only a few of these lines at a time. Every line has "You wrote this", "You chose this" or "The app noted this".
+3. **Delete all of this**, **Yes, delete it all**: "Nothing yet...". Reload: still empty.
+
+Stuck question with class lines (needs an AI helper):
+4. Finish an assignment with class "History" (one step). Start a new one with class "history", open Stuck: the line under Ask me a question ends "A few short lines from What the app remembers are sent too." Press it: a question, and "From your notes, the AI was told" lists "course: ...".
+5. With no class, or "Maths": only "This step is sent to ...", and no such row.
+
+Ratings:
+6. Under the Stuck question: Helped, Meh, Not this, all the same size. Press Meh: "Thanks.". Open Stuck again: still "Thanks.". A second ask shows the buttons again.
+7. Rate until at least three of the last five are Meh or Not this. On a new step press Ask me a question: the fixed question shows with **See the AI's question**, and nothing was sent. Press it: the AI's question. Rate three Helped: the AI comes first again.
+8. Split-step question in the editor ("Read chapter 3 and write a summary"): rate it, "Thanks.". The fixed "more than one step" line has no buttons.
+9. Talk: a new reply has the buttons; reopened saved chats do not.
+10. What the app remembers: a **Ratings** group, for example "Stuck question: Helped 1, Meh 0, Not this 0". **Clear my ratings**, **No, keep them**: nothing changes. Again, **Yes, clear them**: the group goes.
+
