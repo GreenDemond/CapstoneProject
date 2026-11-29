@@ -19,7 +19,12 @@ createServer(async (req, res) => {
     res.writeHead(400).end("Bad request");
     return;
   }
-  if (path === "/") path = "/lab/index.html";
+  if (path === "/" || path === "/lab") {
+    // Page files use relative addresses, so the page must live at /lab/.
+    res.writeHead(302, { Location: "/lab/" }).end();
+    return;
+  }
+  if (path === "/lab/") path = "/lab/index.html";
   const file = resolve(join(ROOT, normalize(path)));
   const allowed = FOLDERS.some((f) => file.startsWith(resolve(join(ROOT, f)) + sep));
   if (!allowed) {
