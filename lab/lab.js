@@ -1,6 +1,6 @@
 // Throwaway test of in-browser models using the app's own step prompt and process-step check.
 // Library loads come from a CDN on purpose: this page is a test, not the shipped app (T2 does not apply here).
-import { buildSuggestBody, readSuggestReply } from "../js/logic/step-coach.js";
+import { buildSuggestBody, readSuggestReply, explainRejection } from "../js/logic/step-coach.js";
 
 const MODELS = {
   webllm: [], // filled from the library's own list after it loads
@@ -128,12 +128,20 @@ $("run").addEventListener("click", async () => {
     try {
       reply = await generate(body.messages, body.max_tokens);
       const read = readSuggestReply(reply, 4);
-      outcome = read.trustedAdult ? "safety word" : read.steps ? `ok (${read.steps.length} steps)` : `rejected: ${read.fallback}`;
+      outcome = read.trustedAdult ? "safety word" : read.steps ? `ok (${read.steps.length} steps)` : `rejected: ${read.fallback}${explainRejection(reply) ? ` (${explainRejection(reply)})` : ""}`;
     } catch (e) { outcome = `error: ${e.message || e}`; }
     const seconds = (performance.now() - t) / 1000;
     results.push({ name: f.name, seconds, outcome, reply });
     const row = $("rows").tBodies[0].insertRow();
-    [f.name, seconds.toFixed(1), outcome, reply.slice(0, 160)].forEach((v) => { row.insertCell().textContent = v; }); // textContent: model text is never HTML
+    [f.name, seconds.toFixed(1), outcome].forEach((v) => { row.insertCell().textContent = v; });
+    const cell = row.insertCell();
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = reply.slice(0, 80).replace(/\n/g, " / ");
+    const full = document.createElement("pre");
+    full.textContent = reply; // whole reply, line breaks kept
+    details.append(summary, full);
+    cell.append(details); // textContent: model text is never HTML
   }
   const ok = results.filter((r) => r.outcome.startsWith("ok")).length;
   const avg = results.reduce((s, r) => s + r.seconds, 0) / results.length;
@@ -144,6 +152,6 @@ $("run").addEventListener("click", async () => {
 });
 
 $("copy").addEventListener("click", async () => {
-  const text = `${$("summary").textContent}\n\n${results.map((r) => `${r.name} | ${r.seconds.toFixed(1)}s | ${r.outcome}`).join("\n")}`;
+  const text = `${$("summary").textContent}\n\n${results.map((r) => `${r.name} | ${r.seconds.toFixed(1)}s | ${r.outcome}\n${r.reply}\n`).join("\n")}`;
   try { await navigator.clipboard.writeText(text); status("Copied."); } catch { status("Could not copy. Select the summary text by hand."); }
 });
