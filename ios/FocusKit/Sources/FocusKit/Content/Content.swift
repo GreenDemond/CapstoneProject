@@ -16,6 +16,9 @@ public struct Content: Codable, Equatable, Sendable {
     public let message: Int
     public let sentCharacters: Int
     public let guide: Int
+    public let aboutWork: Int
+    public let aboutExample: Int
+    public let aboutTotal: Int
     public let sources: Int
     public let chats: Int
     public let chatCharacters: Int
@@ -45,6 +48,8 @@ public struct Content: Codable, Equatable, Sendable {
     public let defaultLength: String
     public let rulesReminder: String
     public let searchLine: String
+    /// How the AI may use the student's own words about how they work (HOW1).
+    public let aboutLine: String
     public let trimNote: String
   }
 

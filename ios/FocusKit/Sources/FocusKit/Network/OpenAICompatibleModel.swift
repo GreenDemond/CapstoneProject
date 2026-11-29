@@ -93,17 +93,33 @@ public struct OwnAIConfig: Equatable, Sendable {
     public let label: String
     public let address: String
     public let modelId: String
+    public let thinking: ThinkingLevel
   }
 
   public static let presets: [Preset] = [
     Preset(
       id: "openrouter", label: Words.ownAIDefaultLabel, address: Words.ownAIDefaultAddress,
-      modelId: Words.ownAIDefaultModel),
+      modelId: Words.ownAIDefaultModel, thinking: ThinkingLevel.standard),
     Preset(
-      id: "gemini", label: Words.ownAIGeminiLabel,
-      address: "https://generativelanguage.googleapis.com/v1beta/openai/",
-      modelId: Words.ownAIGoogleModel),
+      id: "gemma", label: Words.ownAIGemmaLabel, address: googleBase,
+      modelId: Words.ownAIGoogleModel, thinking: .minimal),
+    Preset(
+      id: "gemini", label: Words.ownAIGeminiLabel, address: googleBase,
+      modelId: Words.ownAIGeminiModel, thinking: .minimal),
   ]
+
+  static let googleBase = "https://generativelanguage.googleapis.com/v1beta/openai/"
+
+  /// What a NEW service's editor does when the address is typed: fill in the model and start on
+  /// Minimal, only for Google's address, only while the model box is empty or the app's own start
+  /// name, and only on Minimal when thinking is still the usual Low. A saved service being edited
+  /// never calls this.
+  public static func startingChoice(
+    address: String, model: String, thinking: ThinkingLevel
+  ) -> (modelId: String, thinking: ThinkingLevel)? {
+    guard let suggested = suggestedModel(address: address, current: model) else { return nil }
+    return (suggested, thinking == ThinkingLevel.standard ? .minimal : thinking)
+  }
 
   public static let addressLimit = 500
   public static let modelLimit = 100

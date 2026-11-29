@@ -135,14 +135,15 @@ final class MeUITests: XCTestCase {
     let address = app.textFields["own-ai-address"]
     XCTAssertTrue(address.waitForExistence(timeout: 5))
     address.clearAndType("https://generativelanguage.googleapis.com/v1beta/openai/")
+    app.putKeyboardAway()
     let model = app.textFields["own-ai-model"]
     app.scrollTo(model)
-    XCTAssertEqual(model.value as? String, "models/gemini-flash-lite-latest")
+    XCTAssertEqual(model.value as? String, "models/gemma-4-26b-a4b-it")
     // Another address does not replace a name that is already there.
     app.scrollTo(address)
     address.clearAndType("https://api.example.com/v1")
     app.scrollTo(model)
-    XCTAssertEqual(model.value as? String, "models/gemini-flash-lite-latest")
+    XCTAssertEqual(model.value as? String, "models/gemma-4-26b-a4b-it")
     app.buttons["own-ai-cancel"].tap()
   }
 
@@ -196,6 +197,17 @@ final class MeUITests: XCTestCase {
     let model = app.textFields["own-ai-model"]
     app.scrollTo(model)
     XCTAssertEqual(model.value as? String, "models/gemini-flash-lite-latest")
+    // The buttons are above the model box now, so scroll back up to them.
+    let gemma = app.buttons["own-ai-preset-gemma"]
+    var swipes = 0
+    while !(gemma.exists && gemma.isHittable) && swipes < 6 {
+      app.swipeDown()
+      swipes += 1
+    }
+    gemma.tap()
+    XCTAssertEqual(app.textFields["own-ai-label"].value as? String, "Gemma")
+    app.scrollTo(model)
+    XCTAssertEqual(model.value as? String, "models/gemma-4-26b-a4b-it")
     app.buttons["own-ai-cancel"].tap()
   }
 
@@ -246,6 +258,37 @@ final class MeUITests: XCTestCase {
     XCTAssertTrue(app.element("own-ai-empty").waitForExistence(timeout: 5))
     app.tab("Talk").tap()
     XCTAssertFalse(app.element("talk-which-ai").exists)
+  }
+
+  /// About how I work: type in both boxes, turn the switch on, Clear empties the boxes only.
+  func testAboutHowIWorkCanBeWrittenSwitchedOnAndCleared() {
+    let app = launch()
+    app.openMe("me-row-ai-style")
+    let work = app.textFields["about-work"]
+    app.scrollTo(work)
+    XCTAssertTrue(work.waitForExistence(timeout: 5))
+    work.tap()
+    work.typeText("I lose track in the middle")
+    let example = app.textFields["about-example"]
+    app.putKeyboardAway()
+    app.scrollTo(example)
+    example.tap()
+    example.typeText("Tiny first step worked")
+    app.putKeyboardAway()
+    let use = app.switches["about-use"]
+    app.scrollTo(use)
+    XCTAssertEqual(use.value as? String, "0")
+    // Tap the switch itself, at the right of the row, as a student would.
+    use.switches.firstMatch.tap()
+    XCTAssertEqual(use.value as? String, "1")
+    let clear = app.buttons["about-clear"]
+    app.scrollTo(clear)
+    XCTAssertTrue(clear.isEnabled)
+    clear.tap()
+    XCTAssertEqual(work.value as? String, work.placeholderValue)
+    XCTAssertEqual(example.value as? String, example.placeholderValue)
+    XCTAssertFalse(clear.isEnabled)
+    XCTAssertEqual(use.value as? String, "1")
   }
 
   /// Each row of the Me list opens its own screen with its control, and the back button returns.

@@ -217,9 +217,9 @@ private let googleModel = "gemini-4-hydrogen"
 
   @Test func googlesAddressFillsAnEmptyOrStartingModelBox() {
     let base = "https://generativelanguage.googleapis.com/v1beta/openai/"
-    #expect(suggest(base, "") == "models/gemini-flash-lite-latest")
-    #expect(suggest(base, "   ") == "models/gemini-flash-lite-latest")
-    #expect(suggest(base, "openrouter/free") == "models/gemini-flash-lite-latest")
+    #expect(suggest(base, "") == "models/gemma-4-26b-a4b-it")
+    #expect(suggest(base, "   ") == "models/gemma-4-26b-a4b-it")
+    #expect(suggest(base, "openrouter/free") == "models/gemma-4-26b-a4b-it")
     #expect(suggest("GENERATIVELANGUAGE.googleapis.com/v1beta/openai", "") != nil)
     #expect(suggest(base + "chat/completions", "") != nil)
   }
@@ -244,7 +244,7 @@ private let googleModel = "gemini-4-hydrogen"
 
 @Suite struct OwnAIPresetTests {
   @Test func presetsAreOpenRouterAndGeminiAndAreValid() {
-    #expect(OwnAIConfig.presets.map(\.id) == ["openrouter", "gemini"])
+    #expect(OwnAIConfig.presets.map(\.id) == ["openrouter", "gemma", "gemini"])
     for preset in OwnAIConfig.presets {
       #expect(!preset.label.isEmpty && !preset.modelId.isEmpty)
       #expect(OwnAIConfig.parse(preset.address) != nil)
@@ -253,8 +253,35 @@ private let googleModel = "gemini-4-hydrogen"
 
   @Test func geminiPresetUsesGoogleAddressAndDefaultModel() {
     let gemini = OwnAIConfig.presets.first { $0.id == "gemini" }
-    #expect(gemini?.modelId == Words.ownAIGoogleModel)
+    #expect(gemini?.modelId == "models/gemini-flash-lite-latest")
+    #expect(gemini?.thinking == .minimal)
+    let gemma = OwnAIConfig.presets.first { $0.id == "gemma" }
+    #expect(gemma?.modelId == "models/gemma-4-26b-a4b-it")
+    #expect(gemma?.thinking == .minimal)
+    #expect(gemma?.address == gemini?.address)
+    #expect(OwnAIConfig.presets.first { $0.id == "openrouter" }?.thinking == .low)
     #expect(OwnAIConfig.parse(gemini?.address ?? "")?.host == OwnAIConfig.googleHost)
     #expect(OwnAIConfig.parse(gemini?.address ?? "")?.path == "/v1beta/openai/chat/completions")
+  }
+}
+
+@Suite struct MinimalAndBusyTests {
+  @Test func minimalIsAThinkingLevelThatSavedDataCanHold() throws {
+    #expect(ThinkingLevel.minimal.rawValue == "minimal")
+    #expect(ThinkingLevel.allCases.contains(.minimal))
+    let json =
+      #"{"id":"a","label":"G","endpoint":"https://x.test/v1","modelId":"m","thinking":"minimal"}"#
+    let service = try JSONDecoder().decode(OwnAIService.self, from: Data(json.utf8))
+    #expect(service.thinking == .minimal)
+    #expect(Words.thinkingName(.minimal) == "Minimal")
+  }
+
+  @Test func theBusyLineIsOneKindLineWithNoBlameAndNoDayClaim() {
+    let line = Words.ownAIBusy
+    #expect(line.contains("busy or out of turns"))
+    #expect(line.contains("try your other service"))
+    #expect(!line.lowercased().contains("today") || line.contains("tomorrow"))
+    #expect(!line.lowercased().contains("too many"))
+    #expect(!line.lowercased().contains("credit"))
   }
 }

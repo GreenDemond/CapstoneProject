@@ -171,6 +171,36 @@ public final class MeModel {
     change { $0.lengths["all"] = id }
   }
 
+  // MARK: About how I work (HOW1)
+
+  public var aboutWork: String { settings().aboutWork }
+  public var aboutExample: String { settings().aboutExample }
+  public var useAbout: Bool { settings().useAboutInAI }
+  public var aboutWorkLimit: Int { content.limits.aboutWork }
+  public var aboutExampleLimit: Int { content.limits.aboutExample }
+
+  public func setAboutWork(_ words: String) {
+    let text = Text.cut(words, to: content.limits.aboutWork)
+    change { $0.aboutWork = text }
+  }
+
+  public func setAboutExample(_ words: String) {
+    let text = Text.cut(words, to: content.limits.aboutExample)
+    change { $0.aboutExample = text }
+  }
+
+  public func setUseAbout(_ on: Bool) {
+    change { $0.useAboutInAI = on }
+  }
+
+  /// Empties both boxes. The switch stays as it was.
+  public func clearAbout() {
+    change {
+      $0.aboutWork = ""
+      $0.aboutExample = ""
+    }
+  }
+
   // MARK: Voice
 
   public func setReadAloud(_ on: Bool) { change { $0.readAloud = on } }

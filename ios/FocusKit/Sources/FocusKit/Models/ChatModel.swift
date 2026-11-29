@@ -231,7 +231,8 @@ public final class ChatModel {
       .map { ChatMessage(role: $0.role, text: $0.text) }
     let context = ChatContext(
       kindLabel: content.kinds.first { $0.id == kindId }?.label ?? "Something else",
-      guide: guide(), length: length(), step: step)
+      guide: guide(), length: length(), step: step,
+      about: AboutMe.text(settings(), limits: content.limits))
     let events = engine.reply(to: Array(history), context: context)
     task = Task { [weak self] in
       for await event in events {
@@ -288,6 +289,12 @@ public final class ChatModel {
       speaker.stop()
       finishRun()
       saveChat()
+    case .echoedAbout:
+      // Treated like any reply the app could not use: the same calm line, nothing from the reply.
+      turns[index] = ChatTurn(role: .assistant, text: Words.aiCouldNotAnswer, kind: .notice)
+      speaker.stop()
+      finishRun()
+      saveChat()
     case .couldNotAnswer:
       if turns[index].text.isEmpty {
         turns[index] = ChatTurn(role: .assistant, text: Words.aiCouldNotAnswer, kind: .notice)
@@ -326,7 +333,8 @@ public final class ChatModel {
     switch event {
     case .finished: counts.shown = TalkCounts.raised(counts.shown)
     case .answerRefused: counts.hintsOnly = TalkCounts.raised(counts.hintsOnly)
-    case .couldNotAnswer: counts.couldNotAnswer = TalkCounts.raised(counts.couldNotAnswer)
+    case .couldNotAnswer, .echoedAbout:
+      counts.couldNotAnswer = TalkCounts.raised(counts.couldNotAnswer)
     case .tooLong: counts.tooLong = TalkCounts.raised(counts.tooLong)
     case .unavailable, .keyNotAccepted, .busy:
       counts.unavailable = TalkCounts.raised(counts.unavailable)

@@ -37,6 +37,9 @@ public final class PlannerModel {
   /// The record lines the step coach may start from for a class (C9). Set by the app, which holds
   /// the record and has already dropped anything the student deleted.
   public var recordLines: (String?) -> [LearnerRecord.Entry] = { _ in [] }
+  /// The student's own words about how they work, already gated by the switch (HOW1). Set by the
+  /// app. Used for step suggestions and ideas only, never for Check my steps.
+  public var aboutWork: () -> String = { "" }
   /// The last "Check my steps" result, with the assignment text it was made from. Memory only.
   private var requirementsCheck: (assignment: String, result: RequirementsCheck)?
   /// True while the check is running. A second tap does nothing.
@@ -152,7 +155,8 @@ public final class PlannerModel {
     let lines = recordLines(course)
     let outcome = await coach.suggest(
       assignment: PastedText.clean(draft.text), kindLabel: kindLabel, count: draft.stepCount,
-      facts: lines.map { CoachText.fact($0.kind.rawValue, $0.text, content: content) })
+      facts: lines.map { CoachText.fact($0.kind.rawValue, $0.text, content: content) },
+      about: aboutWork())
     thinking = false
     switch outcome {
     case .steps(let steps):
@@ -183,7 +187,8 @@ public final class PlannerModel {
       let lines = recordLines(draft.course)
       let outcome = await coach.idea(
         assignment: PastedText.clean(draft.text), kindLabel: kindLabel, stepsSoFar: have,
-        facts: lines.map { CoachText.fact($0.kind.rawValue, $0.text, content: content) })
+        facts: lines.map { CoachText.fact($0.kind.rawValue, $0.text, content: content) },
+        about: aboutWork())
       thinking = false
       switch outcome {
       case .idea(let text):

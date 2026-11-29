@@ -171,9 +171,23 @@ extension Words {
   public static let ownAIDefaultLabel = "OpenRouter"
   public static let ownAIDefaultAddress = "https://openrouter.ai/api/v1"
   public static let ownAIDefaultModel = "openrouter/free"
-  /// The model filled in when the address is Google's (the parent's choice, 2026-11-28).
-  public static let ownAIGoogleModel = "models/gemini-flash-lite-latest"
+  /// The model filled in when the address is Google's: Gemma first (the parent's choice, 2026-11-28,
+  /// after his tests showed it gives real steps on Minimal and is thought to allow more turns).
+  public static let ownAIGoogleModel = "models/gemma-4-26b-a4b-it"
+  public static let ownAIGeminiModel = "models/gemini-flash-lite-latest"
+  // About how I work (HOW1)
+  public static let aboutTitle = "About how I work"
+  public static let aboutWorkPlaceholder =
+    "Where you get stuck and where you do well. For example: I start fine but lose track in the middle. I do better when the first step is tiny."
+  public static let aboutExamplePlaceholder =
+    "An example or two: a time something worked or didn't, in your own words."
+  public static let aboutUse = "Use this when the AI helps me"
+  public static let aboutClear = "Clear"
+  public static let aboutNote =
+    "Only you write this. It stays on this iPhone. When you chat or ask for steps with an AI service you added, it is sent to that service along with your messages or your assignment. With Apple's AI on this iPhone it doesn't leave the phone. You don't need to say why, or name anything medical. A backup made earlier may still hold older text."
+  public static func aboutLeft(_ n: Int) -> String { "\(n) letters left" }
   public static let ownAIGeminiLabel = "Gemini"
+  public static let ownAIGemmaLabel = "Gemma"
   public static let ownAIPresetsTitle = "Start from"
   public static let ownAIPresetOther = "Other"
   public static let ownAIKeyHelp = "How to get an OpenRouter key"
@@ -221,7 +235,8 @@ extension Words {
   public static let ownAICheckWorks = "It works."
   public static let ownAIKeyNotAccepted =
     "The key wasn't accepted. You can check it in Me, under My AI services."
-  public static let ownAIBusy = "That service is busy. Try again in a moment."
+  public static let ownAIBusy =
+    "This AI is busy or out of turns for now. Wait a minute and try again. If it keeps happening, try your other service or come back tomorrow."
   public static let ownAICheckProblem =
     "Couldn't get an answer. Check the address and the model name, and your connection."
   public static let ownAIStatusReady = "Ready"
@@ -267,10 +282,11 @@ extension Words {
 extension Words {
   public static let ownAIThinking = "Thinking"
   public static let ownAIThinkingNote =
-    "Low is the usual choice. More thinking can be slower and can use more of the service's allowance. A service that does not support this setting is asked again without it."
+    "Low is the usual choice. Minimal is the lowest setting and is where Google services start. More thinking can be slower and can use more of the service's allowance. A service that does not support this setting is asked again without it."
   public static func thinkingName(_ level: ThinkingLevel) -> String {
     switch level {
     case .none: "None"
+    case .minimal: "Minimal"
     case .low: "Low"
     case .medium: "Medium"
     case .high: "High"

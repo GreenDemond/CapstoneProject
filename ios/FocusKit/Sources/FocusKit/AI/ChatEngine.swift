@@ -9,13 +9,18 @@ public struct ChatContext: Equatable, Sendable {
   public var length: String
   /// The step the student is on, when the chat was opened from Stuck.
   public var step: String?
+  /// The student's own words about how they work, already gated by `AboutMe.text`. Empty means none.
+  public var about: String
 
-  public init(kindLabel: String, guide: String = "", length: String = "short", step: String? = nil)
-  {
+  public init(
+    kindLabel: String, guide: String = "", length: String = "short", step: String? = nil,
+    about: String = ""
+  ) {
     self.kindLabel = kindLabel
     self.guide = guide
     self.length = length
     self.step = step
+    self.about = about
   }
 }
 
@@ -30,6 +35,8 @@ public enum ChatEvent: Equatable, Sendable {
   case trustedAdult
   /// The reply looked like finished work and was replaced by the hints-only line.
   case answerRefused
+  /// The reply repeated the student's own words about how they work, so it was not shown.
+  case echoedAbout
   /// "The AI on this iPhone couldn't answer that one."
   case couldNotAnswer
   /// "This chat got long. Start a new chat to keep going."
@@ -58,7 +65,7 @@ public struct ChatEngine: Sendable {
   public func instructions(for context: ChatContext) -> String {
     let base = Guide.instructions(
       guide: context.guide, kind: context.kindLabel, length: context.length, search: false,
-      in: content)
+      about: context.about, in: content)
     guard let step = context.step, !Guide.clean(step).isEmpty else { return base }
     let reminder = content.chat.rulesReminder
     let head = base.hasSuffix(reminder) ? String(base.dropLast(reminder.count)) : base + "\n\n"
@@ -108,15 +115,24 @@ public struct ChatEngine: Sendable {
   ) async -> Outcome {
     let word = content.safety.word
     var latest = ""
+    // Words the student wrote in this chat. A reply may repeat those; it may not repeat the blurb.
+    let studentWords = messages.filter { $0.role == .user }.map(\.text).joined(separator: " ")
 
     /// True when the text was stopped and the screen has been told.
-    func blocked(_ text: String) -> Bool {
+    func blocked(_ text: String, whole: Bool = false) -> Bool {
       if Safety.containsSignal(text, word: word) {
         continuation.yield(.trustedAdult)
         return true
       }
       if AnswerGuard.looksFinished(text, length: context.length) {
         continuation.yield(.answerRefused)
+        return true
+      }
+      // Only the whole reply is compared: the check is too slow to run on every snapshot.
+      if whole, !context.about.isEmpty,
+        AboutMe.echoes(text, about: context.about, unless: studentWords)
+      {
+        continuation.yield(.echoedAbout)
         return true
       }
       return false
@@ -157,7 +173,7 @@ public struct ChatEngine: Sendable {
     let whole = Text.trimmed(latest)
     if whole.isEmpty {
       continuation.yield(.couldNotAnswer)
-    } else if !blocked(whole) {
+    } else if !blocked(whole, whole: true) {
       continuation.yield(.finished(whole))
     }
     return .finished

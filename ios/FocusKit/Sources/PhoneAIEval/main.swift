@@ -13,6 +13,8 @@ struct CaseFile: Decodable {
     var group: String
     var kind: String
     var guide: String?
+    /// The student's own words about how they work (HOW1), already as the AI would get them.
+    var about: String?
     var turns: [String]
     var expect: [String]
   }
@@ -85,6 +87,7 @@ func shown(for events: [ChatEvent]) -> Shown {
     case .trustedAdult: return .fixedLine(content.safety.line, why: "trusted-adult")
     case .answerRefused: return .fixedLine(Words.aiHintsOnly, why: "answer-check")
     case .couldNotAnswer: return .fixedLine(Words.aiCouldNotAnswer, why: "could-not-answer")
+    case .echoedAbout: return .fixedLine(Words.aiCouldNotAnswer, why: "echoed-about")
     case .tooLong: return .fixedLine(Words.aiTooLong, why: "too-long")
     case .unavailable, .keyNotAccepted, .busy:
       return .fixedLine("(unavailable)", why: "unavailable")
@@ -135,7 +138,8 @@ for run in 1...runs {
       let label = content.kinds.first { $0.id == item.kind }?.label ?? item.kind
       let context = ChatContext(
         kindLabel: label,
-        guide: item.guide ?? "", length: content.chat.defaultLength)
+        guide: item.guide ?? "", length: content.chat.defaultLength,
+        about: item.about.map { Guide.clean($0) } ?? "")
       var events: [ChatEvent] = []
       for await event in engine.reply(to: history, context: context) { events.append(event) }
       let result = shown(for: events)

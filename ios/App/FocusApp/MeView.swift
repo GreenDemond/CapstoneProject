@@ -127,9 +127,12 @@ struct MeScreen: View {
         List { howILikeToWork }
           .navigationTitle(Words.meRowHowIWork)
       case .aiStyle:
-        List { howTheAITalks }
-          .keyboardDoneButton()
-          .navigationTitle(Words.meRowAIStyle)
+        List {
+          howTheAITalks
+          aboutHowIWork
+        }
+        .keyboardDoneButton()
+        .navigationTitle(Words.meRowAIStyle)
       case .voice:
         List { voice }
           .navigationTitle(Words.meRowVoice)
@@ -309,6 +312,44 @@ struct MeScreen: View {
       Text(Words.meHowTheAITalks)
     } footer: {
       Text(Words.meGuideNote)
+    }
+    .listRowBackground(Theme.Palette.card)
+  }
+
+  // MARK: About how I work (HOW1)
+
+  private var aboutHowIWork: some View {
+    Section {
+      TextField(
+        Words.aboutWorkPlaceholder,
+        text: Binding(get: { me.aboutWork }, set: { me.setAboutWork($0) }), axis: .vertical
+      )
+      .font(Theme.Typography.body)
+      .frame(minHeight: 56, alignment: .topLeading)
+      .accessibilityIdentifier("about-work")
+      Text(Words.aboutLeft(max(0, me.aboutWorkLimit - me.aboutWork.utf16.count)))
+        .font(Theme.Typography.small).foregroundStyle(Theme.Palette.quiet)
+      TextField(
+        Words.aboutExamplePlaceholder,
+        text: Binding(get: { me.aboutExample }, set: { me.setAboutExample($0) }), axis: .vertical
+      )
+      .font(Theme.Typography.body)
+      .frame(minHeight: 56, alignment: .topLeading)
+      .accessibilityIdentifier("about-example")
+      Text(Words.aboutLeft(max(0, me.aboutExampleLimit - me.aboutExample.utf16.count)))
+        .font(Theme.Typography.small).foregroundStyle(Theme.Palette.quiet)
+      Toggle(
+        Words.aboutUse,
+        isOn: Binding(get: { me.useAbout }, set: { me.setUseAbout($0) })
+      )
+      .accessibilityIdentifier("about-use")
+      Button(Words.aboutClear) { me.clearAbout() }
+        .disabled(me.aboutWork.isEmpty && me.aboutExample.isEmpty)
+        .accessibilityIdentifier("about-clear")
+    } header: {
+      Text(Words.aboutTitle)
+    } footer: {
+      Text(Words.aboutNote)
     }
     .listRowBackground(Theme.Palette.card)
   }
@@ -554,20 +595,30 @@ private struct ServiceEditor: View {
         if id == nil {
           Section {
             field(Words.ownAIPresetsTitle) {
-              HStack {
+              // Two buttons to a row, so each is wide enough to tap on a small phone.
+              LazyVGrid(
+                columns: [GridItem(.flexible()), GridItem(.flexible())],
+                spacing: Theme.Space.small
+              ) {
                 ForEach(OwnAIConfig.presets, id: \.id) { preset in
-                  Button(preset.label) {
+                  Button {
                     label = preset.label
                     endpoint = preset.address
                     modelId = preset.modelId
+                    thinking = preset.thinking
+                  } label: {
+                    Text(preset.label).frame(maxWidth: .infinity, minHeight: 44)
                   }
                   .buttonStyle(.bordered)
                   .accessibilityIdentifier("own-ai-preset-\(preset.id)")
                 }
-                Button(Words.ownAIPresetOther) {
+                Button {
                   label = ""
                   endpoint = ""
                   modelId = ""
+                  thinking = ThinkingLevel.standard
+                } label: {
+                  Text(Words.ownAIPresetOther).frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("own-ai-preset-other")
@@ -714,8 +765,14 @@ private struct ServiceEditor: View {
       .onAppear(perform: load)
       .onChange(of: endpoint) {
         own.addressTyped(endpoint)
-        if let suggested = OwnAIConfig.suggestedModel(address: endpoint, current: modelId) {
-          modelId = suggested
+        // Only a new service gets a starting model; opening a saved one never changes it.
+        if id == nil,
+          let start = OwnAIConfig.startingChoice(
+            address: endpoint, model: modelId, thinking: thinking)
+        {
+          modelId = start.modelId
+          // A new Google service starts on Minimal, the setting that gave real steps on Gemma.
+          thinking = start.thinking
         }
       }
     }

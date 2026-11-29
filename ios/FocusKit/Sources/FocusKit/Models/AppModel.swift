@@ -92,6 +92,10 @@ public final class AppModel {
     self.planner.coach = StepCoach(model: switcher, content: content)
     self.planner.nudgeMove = CoachMove(model: switcher, content: content)
     self.planner.ownServiceLabel = { [weak self] in self?.ownAI.chosen?.label }
+    self.planner.aboutWork = { [weak self] in
+      guard let self else { return "" }
+      return AboutMe.text(self.settings, limits: self.content.limits)
+    }
     self.planner.onStart = { [weak self] saved in self?.began(saved) }
     self.me.settings = { [weak self] in self?.settings ?? Settings() }
     self.me.change = { [weak self] change in self?.updateSettings(change) }

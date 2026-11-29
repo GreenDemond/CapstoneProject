@@ -179,6 +179,11 @@ public struct Settings: Storable {
   public var sendGoalToAI: Bool
   /// Hide the "what makes a step easy to start" card on the editor (R6). Shown at first.
   public var stepTipsHidden: Bool
+  /// The student's own words about how they work and an example (HOW1). Never copied anywhere else.
+  public var aboutWork: String
+  public var aboutExample: String
+  /// Let those words go to the AI for chats and step suggestions. Off until the student turns it on.
+  public var useAboutInAI: Bool
 
   public init(
     readAloud: Bool = false, talk: Bool = false, headphonesOnly: Bool = true,
@@ -186,7 +191,8 @@ public struct Settings: Storable {
     speechRate: Double = 0.5, guides: [String: String] = [:], lengths: [String: String] = [:],
     howILikeToWork: [String: String] = [:], includeInBackup: Bool = true,
     ownAIServices: [OwnAIService] = [], chosenServiceId: String? = nil,
-    showGoalInLookBack: Bool = true, sendGoalToAI: Bool = false, stepTipsHidden: Bool = false
+    showGoalInLookBack: Bool = true, sendGoalToAI: Bool = false, stepTipsHidden: Bool = false,
+    aboutWork: String = "", aboutExample: String = "", useAboutInAI: Bool = false
   ) {
     self.readAloud = readAloud
     self.talk = talk
@@ -202,12 +208,16 @@ public struct Settings: Storable {
     self.showGoalInLookBack = showGoalInLookBack
     self.sendGoalToAI = sendGoalToAI
     self.stepTipsHidden = stepTipsHidden
+    self.aboutWork = aboutWork
+    self.aboutExample = aboutExample
+    self.useAboutInAI = useAboutInAI
   }
 
   private enum CodingKeys: String, CodingKey {
     case readAloud, talk, voiceMode, headphonesOnly, voiceId, speechRate, guides, lengths
     case howILikeToWork, includeInBackup, ownAIServices, chosenServiceId, lastReflectionHandled
     case showGoalInLookBack, sendGoalToAI, stepTipsHidden
+    case aboutWork, aboutExample, useAboutInAI
     // Build 5's single service. Read, never written.
     case ownAIOn, ownAIEndpoint, ownAIModelId, ownAIChosen
   }
@@ -236,6 +246,9 @@ public struct Settings: Storable {
       (try? c.decodeIfPresent(Bool.self, forKey: .showGoalInLookBack)) ?? true
     self.sendGoalToAI = (try? c.decodeIfPresent(Bool.self, forKey: .sendGoalToAI)) ?? false
     self.stepTipsHidden = (try? c.decodeIfPresent(Bool.self, forKey: .stepTipsHidden)) ?? false
+    self.aboutWork = (try? c.decodeIfPresent(String.self, forKey: .aboutWork)) ?? ""
+    self.aboutExample = (try? c.decodeIfPresent(String.self, forKey: .aboutExample)) ?? ""
+    self.useAboutInAI = (try? c.decodeIfPresent(Bool.self, forKey: .useAboutInAI)) ?? false
     let listed = try? c.decodeIfPresent([LossyService].self, forKey: .ownAIServices)
     if let listed {
       self.ownAIServices = listed.compactMap(\.service)
@@ -286,6 +299,9 @@ public struct Settings: Storable {
     try c.encode(showGoalInLookBack, forKey: .showGoalInLookBack)
     try c.encode(sendGoalToAI, forKey: .sendGoalToAI)
     try c.encode(stepTipsHidden, forKey: .stepTipsHidden)
+    try c.encode(aboutWork, forKey: .aboutWork)
+    try c.encode(aboutExample, forKey: .aboutExample)
+    try c.encode(useAboutInAI, forKey: .useAboutInAI)
   }
 
   public func limited(by limits: Content.Limits) -> Settings {
@@ -293,6 +309,8 @@ public struct Settings: Storable {
     copy.speechRate = speechRate.isFinite ? min(1, max(0, speechRate)) : 0.5
     copy.guides = guides.mapValues { Text.cut($0, to: limits.guide) }
     copy.howILikeToWork = howILikeToWork.mapValues { Text.cut($0, to: 100) }
+    copy.aboutWork = Text.cut(aboutWork, to: limits.aboutWork)
+    copy.aboutExample = Text.cut(aboutExample, to: limits.aboutExample)
     return copy.limitedServices()
   }
 
@@ -322,7 +340,7 @@ public struct Settings: Storable {
 /// How much a student's own AI service may think before it answers. Sent as `reasoning_effort`.
 /// The default is low. Services that refuse the setting are asked again without it.
 public enum ThinkingLevel: String, Codable, Equatable, Sendable, CaseIterable {
-  case none, low, medium, high
+  case none, minimal, low, medium, high
 
   public static let standard: ThinkingLevel = .low
 }
