@@ -10,4 +10,5 @@ Run: `node lab/serve.mjs`, then open http://127.0.0.1:3100/ in Chrome.
 Press 1 (check device), 2 (load a model), 3 (run). "Copy results" gives numbers to paste back.
 Phones: WebGPU needs an https page, so plain http on the home network will say WebGPU is not available.
 
+Chrome built-in AI is the first engine in the list (desktop Chrome 148+ or Chromebook Plus; 22 GB free disk).
 Not covered: MediaPipe (needs a downloaded model file), wllama.
