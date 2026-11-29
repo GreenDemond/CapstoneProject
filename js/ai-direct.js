@@ -178,15 +178,15 @@ export async function askMove(service, key, { moveKey, facts, source = "", targe
 
 // Give me an idea: one next step. Returns { idea }, { trustedAdult: true }, { fallback: true } or { aborted: true }.
 // Any failure is a fallback; nothing blames the student.
-export async function askIdea(service, key, { kind, assignment, className = "", stepsSoFar = [] }, signal) {
-  const result = await postWithThinking(service, key, buildIdeaBody({ model: service.model, kind, assignment, className, stepsSoFar }), signal);
+export async function askIdea(service, key, { kind, assignment, className = "", stepsSoFar = [], aboutMe = null }, signal) {
+  const result = await postWithThinking(service, key, buildIdeaBody({ model: service.model, kind, assignment, className, stepsSoFar, aboutMe }), signal);
   if (result.failed === "aborted") {
     return { aborted: true };
   }
   if (result.failed || !result.response.ok || result.badBody) {
     return { fallback: true };
   }
-  return readIdeaReply(result.data?.choices?.[0]?.message?.content, stepsSoFar);
+  return readIdeaReply(result.data?.choices?.[0]?.message?.content, stepsSoFar, aboutMe);
 }
 
 export const SEARCH_NEEDS_CREDIT = "Web search needs credit on your OpenRouter account. Untick Search the web to keep chatting for free.";
@@ -213,7 +213,8 @@ export async function askChat(service, key, { kind, guide, length, messages, sea
     return { error: "The service answered in a way the app doesn't understand." };
   }
   const data = result.data;
-  const reply = readChatReply(data, length, aboutMe);
+  const studentWords = messages.filter((m) => m?.role === "user").map((m) => m.text).join(" ");
+  const reply = readChatReply(data, length, aboutMe, studentWords);
   return result.effortRefused ? { ...reply, effortRefused: true } : reply;
 }
 

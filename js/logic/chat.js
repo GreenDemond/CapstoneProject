@@ -169,7 +169,8 @@ function sourcesFrom(message) {
 // student's "About how I work" note), { text, cutOff, sources: [{ url, title }] },
 // or { empty: true, cutOff } (nothing visible came back).
 // cutOff is true only when the service says it stopped because of its length limit.
-export function readChatReply(data, length = DEFAULT_LENGTH, aboutMe = null) {
+// studentWords (optional): what the student wrote in this chat; a run they wrote themselves is not an echo.
+export function readChatReply(data, length = DEFAULT_LENGTH, aboutMe = null, studentWords = "") {
   const choice = data?.choices?.[0];
   const content = choice?.message?.content;
   const cutOff = choice?.finish_reason === "length";
@@ -182,7 +183,7 @@ export function readChatReply(data, length = DEFAULT_LENGTH, aboutMe = null) {
   if (looksFinished(content.trim(), length)) {
     return { answerRefused: true };
   }
-  if (aboutProblemInReply(content, aboutMe)) {
+  if (aboutProblemInReply(content, aboutMe, studentWords)) {
     return { repeatedNote: true }; // it repeated the student's own note, or said they struggle: not shown as written
   }
   return { text: content.trim(), cutOff, sources: sourcesFrom(choice.message) };
