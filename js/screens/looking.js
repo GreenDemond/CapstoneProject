@@ -3,13 +3,14 @@
 import { doingLines, weeklyLines, helpLine, shortDate, removeById, plural } from "../logic/looking-back.js";
 import { removeCourse, courseLine, COURSE_HEADING } from "../logic/courses.js";
 import { blockAnswerLine, removeBlockAnswerAt, BLOCK_ANSWERS_HEADING } from "../logic/block-length.js";
+import { cardLines, removeIntakeAnswer, INTAKE_HEADING } from "../logic/focus-intake.js";
 import { removeItem } from "../logic/work-extras.js";
 import {
   REFLECT_HEADING, REFLECT_HELPED_QUESTION, REFLECT_TRY_QUESTION, REFLECT_HINT, REFLECT_DONE, REFLECT_FIXED_REPLY, REFLECT_NOTHING_LINE, REFLECT_HEADING_SAVED,
   MAX_REFLECTION_LENGTH, addReflections, removeReflection, reflectionLine,
 } from "../logic/reflection.js";
 import {
-  loadMoments, saveMoments, loadHelps, saveHelps, loadParked, saveParked, loadRecall, saveRecall, loadCourses, saveCourses, loadBlockAnswers, saveBlockAnswers, loadReflections, saveReflections, deleteRemembered,
+  loadMoments, saveMoments, loadHelps, saveHelps, loadParked, saveParked, loadRecall, saveRecall, loadCourses, saveCourses, loadBlockAnswers, saveBlockAnswers, loadReflections, saveReflections, deleteRemembered, loadIntake, saveIntake,
 } from "../storage.js";
 import { profileNotes, deleteProfileNote } from "./profile.js";
 import { el, button, announce } from "../ui/dom.js";
@@ -28,7 +29,7 @@ let reflectReply = ""; // the line shown after Done
 let dataChanged = null; // set by app.js: lets the home screen redraw its list of set-aside thoughts
 
 function readAll() {
-  return { moments: loadMoments(), helps: loadHelps(), parked: loadParked(), recall: loadRecall(), courses: loadCourses(), blocks: loadBlockAnswers(), reflections: loadReflections() };
+  return { moments: loadMoments(), helps: loadHelps(), parked: loadParked(), recall: loadRecall(), courses: loadCourses(), blocks: loadBlockAnswers(), reflections: loadReflections(), intake: loadIntake() };
 }
 
 function lineList(lines) {
@@ -140,7 +141,7 @@ function renderRemembers() {
   body.append(status);
   announce(status, statusText);
 
-  const empty = data.parked.length + data.recall.length + data.helps.length + data.moments.length + data.courses.length + data.blocks.length + data.reflections.length + notes.length === 0;
+  const empty = data.parked.length + data.recall.length + data.helps.length + data.moments.length + data.courses.length + data.blocks.length + data.reflections.length + (data.intake ? 1 : 0) + notes.length === 0;
   if (empty) {
     body.append(el("p", "Nothing yet. As you use the app, the things you save will show up here.", { class: "hint" }));
   }
@@ -152,6 +153,7 @@ function renderRemembers() {
   // Each answer is deleted by its place in the list, because two answers can read the same.
   const blockRows = data.blocks.map((answer, index) => ({ ...answer, index }));
   group(BLOCK_ANSWERS_HEADING, blockRows, (b) => withDate(blockAnswerLine(b), b.on), (b) => afterDelete(saveBlockAnswers(removeBlockAnswerAt(data.blocks, b.index))));
+  group(INTAKE_HEADING, data.intake ? cardLines(data.intake) : [], (l) => `${l.label}: ${l.value}`, (l) => afterDelete(saveIntake(removeIntakeAnswer(data.intake, l.id))));
   group(REFLECT_HEADING_SAVED, data.reflections, (r) => withDate(reflectionLine(r), r.date), (r) => afterDelete(saveReflections(removeReflection(data.reflections, r.id))));
   group("Notes from My profile", notes, (n) => n.text, (n) => afterDelete(deleteProfileNote(n.id)));
 

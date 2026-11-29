@@ -6,6 +6,7 @@ import { normalizeProfile } from "./profile.js";
 import { normalizeWork } from "./work.js";
 import { normalizeParked, normalizeRecall } from "./work-extras.js";
 import { normalizeBlockAnswers } from "./block-length.js";
+import { normalizeIntake } from "./focus-intake.js";
 import { normalizeMoments, normalizeHelps } from "./looking-back.js";
 import { normalizeChatSettings } from "./chat-settings.js";
 import { normalizeChats } from "./chat-store.js";
@@ -23,7 +24,7 @@ export const MAX_LINK_LENGTH = 500;
 export const MAX_CHAT_TITLE = 100;
 const MAX_DATE_TEXT = 40;
 
-const DATA_NAMES = ["profile", "calendar", "work", "parked", "recall", "moments", "helps", "blocks", "chat", "about", "tips"];
+const DATA_NAMES = ["profile", "calendar", "work", "parked", "recall", "moments", "helps", "blocks", "intake", "chat", "about", "tips"];
 
 function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -59,6 +60,8 @@ export function buildBackup(sections, { includeChats = false, nowIso = new Date(
   for (const name of ["parked", "recall", "moments", "helps", "blocks"]) {
     if ((sections[name] ?? []).length > 0) data[name] = sections[name];
   }
+  const intake = normalizeIntake(sections.intake);
+  if (intake) data.intake = intake;
   const chat = sections.chatSettings;
   if (chat && (Object.keys(chat.guides ?? {}).length > 0 || Object.keys(chat.lengths ?? {}).length > 0)) {
     data.chat = { guides: chat.guides ?? {}, lengths: chat.lengths ?? {} };
@@ -167,6 +170,12 @@ export function parseBackup(text, byteSize = null) {
     sections[name] = clean.length > 0 ? clean : null;
   }
 
+  const intake = own(data, "intake");
+  if (present(intake)) {
+    if (!isPlainObject(intake)) return bad(DAMAGED);
+    sections.intake = normalizeIntake(intake);
+  }
+
   const chat = own(data, "chat");
   if (present(chat)) {
     if (!isPlainObject(chat)) return bad(DAMAGED);
@@ -214,6 +223,7 @@ export function describeBackup(sections, chats) {
   if (sections.moments) lines.push(plural(sections.moments.length, "finished step kept as a count", "finished steps kept as a count"));
   if (sections.helps) lines.push(plural(sections.helps.length, "did-that-help mark", "did-that-help marks"));
   if (sections.blocks) lines.push(plural(sections.blocks.length, "answer about how long a step felt", "answers about how long a step felt"));
+  if (sections.intake) lines.push("My answers to How I like to work");
   if (sections.chat) lines.push("My chat guides");
   if (sections.about) lines.push("My notes about how I work");
   if (chats !== undefined) lines.push(plural(chats.length, "saved chat", "saved chats"));

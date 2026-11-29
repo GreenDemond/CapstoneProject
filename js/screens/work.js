@@ -3,6 +3,7 @@
 import { normalizeClassLabel, classLine } from "../logic/class-label.js";
 import { createWork, currentIndex, doneCount, allDone, applyChoice, driftStart, hintAt, ringFraction, formatTime, secondsUntil, STUCK_HINTS } from "../logic/work.js";
 import { asksRecall, addParked, addRecall, removeItem, showAskPerson, buildQuestion, hasOwnWords, MAX_PARKED_LENGTH, MAX_RECALL_LENGTH, MAX_ASK_LENGTH } from "../logic/work-extras.js";
+import { startingMinutes } from "../logic/focus-intake.js";
 import {
   LENGTHS, BLOCK_QUESTION, BLOCK_LABELS, BLOCK_SKIP, BLOCK_NOTED, BLOCK_SAVE_FAILED, learnedLine, offeredAnswers, addBlockAnswer, suggestedLength, shouldAsk,
   MAX_DONE_WHEN_LENGTH, DONE_WHEN_LABEL, DONE_WHEN_ADD, DONE_WHEN_CHANGE, DONE_WHEN_PROMPT, DONE_WHEN_SAVE, DONE_WHEN_CLEAR, setDoneWhen,
@@ -10,7 +11,7 @@ import {
 import { listLabel } from "../logic/home.js";
 import { addMoment, addHelp } from "../logic/looking-back.js";
 import { normalizeAssignment } from "../logic/assignment.js";
-import { saveWork, loadBlockAnswers, saveBlockAnswers, loadParked, saveParked, loadRecall, saveRecall, loadMoments, saveMoments, loadHelps, saveHelps, loadCourses, saveCourses } from "../storage.js";
+import { saveWork, loadBlockAnswers, saveBlockAnswers, loadIntake, loadParked, saveParked, loadRecall, saveRecall, loadMoments, saveMoments, loadHelps, saveHelps, loadCourses, saveCourses } from "../storage.js";
 import { recordCourse } from "../logic/courses.js";
 import { confetti } from "../confetti.js";
 import { el, button, announce } from "../ui/dom.js";
@@ -209,9 +210,10 @@ export function openWorkScreen(texts, existing = null) {
   pendingLength = null;
   doneWhenOpen = false;
   doneWhenText = "";
-  const learned = suggestedLength(blockAnswers, Date.now());
-  if (learned !== null) {
-    timerMinutes = learned;
+  // The starting countdown: what the "about right?" answers point to, else the "How I like to work" pick.
+  const starting = startingMinutes(blockAnswers, loadIntake(), Date.now());
+  if (starting !== null) {
+    timerMinutes = starting;
   }
   workListOpen = false;
   mode = "steps";

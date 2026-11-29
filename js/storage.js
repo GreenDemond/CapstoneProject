@@ -10,6 +10,7 @@ import { normalizeHandledOn } from "./logic/return-visit.js";
 import { normalizeParked, normalizeRecall } from "./logic/work-extras.js";
 import { normalizeMoments, normalizeHelps } from "./logic/looking-back.js";
 import { normalizeBlockAnswers } from "./logic/block-length.js";
+import { normalizeIntake } from "./logic/focus-intake.js";
 import { normalizeReflections } from "./logic/reflection.js";
 import { normalizeCourses } from "./logic/courses.js";
 import { normalizeChatSettings } from "./logic/chat-settings.js";
@@ -384,6 +385,24 @@ export function saveBlockAnswers(items, storage = defaultStorage()) {
   return saveSection("blocks", items.length === 0 ? null : items, storage);
 }
 
+// The four "How I like to work" picks (design/intake-saved.md). Loads as null ("no answers") when nothing
+// usable is saved. Null removes the section.
+export function loadIntake(storage = defaultStorage()) {
+  if (!storage) {
+    return null;
+  }
+  try {
+    return normalizeIntake(readSection(storage, "intake"));
+  } catch {
+    return null;
+  }
+}
+
+export function saveIntake(answers, storage = defaultStorage()) {
+  const clean = normalizeIntake(answers);
+  return saveSection("intake", clean, storage);
+}
+
 // The student's own answers to the two weekly questions (design/coach-weekly-reflection.md). An empty list
 // removes the section.
 export function loadReflections(storage = defaultStorage()) {
@@ -422,7 +441,7 @@ export function saveCourses(items, storage = defaultStorage()) {
 // parked thoughts, recall answers, did-that-help marks and the finished-step counts.
 // Returns true only if every section was confirmed gone.
 export function deleteRemembered(storage = defaultStorage()) {
-  const results = [saveParked([], storage), saveRecall([], storage), saveHelps([], storage), saveMoments([], storage), saveBlockAnswers([], storage), saveCourses([], storage), saveReflections([], storage)];
+  const results = [saveParked([], storage), saveRecall([], storage), saveHelps([], storage), saveMoments([], storage), saveBlockAnswers([], storage), saveCourses([], storage), saveReflections([], storage), saveIntake(null, storage)];
   return results.every(Boolean);
 }
 
@@ -526,6 +545,7 @@ export function loadForBackup(storage = defaultStorage()) {
     moments: loadMoments(storage),
     helps: loadHelps(storage),
     blocks: loadBlockAnswers(storage),
+    intake: loadIntake(storage),
     chatSettings: loadChatSettings(storage),
     about: loadAbout(storage),
     tipsHidden: loadStepTipsHidden(storage),
