@@ -11,8 +11,9 @@ import {
 import { listLabel } from "../logic/home.js";
 import { addMoment, addHelp } from "../logic/looking-back.js";
 import { normalizeAssignment } from "../logic/assignment.js";
-import { saveWork, loadBlockAnswers, saveBlockAnswers, loadIntake, loadParked, saveParked, loadRecall, saveRecall, loadMoments, saveMoments, loadHelps, saveHelps, loadCourses, saveCourses } from "../storage.js";
+import { saveWork, loadBlockAnswers, saveBlockAnswers, loadIntake, loadParked, saveParked, loadRecall, saveRecall, loadMoments, saveMoments, loadHelps, saveHelps, loadCourses, saveCourses, loadLearner } from "../storage.js";
 import { recordCourse } from "../logic/courses.js";
+import { selectLines, withRecordLines, RECORD_SENT_HINT } from "../logic/learner-selector.js";
 import { confetti } from "../confetti.js";
 import { el, button, announce } from "../ui/dom.js";
 import { showScreen, setStepsPreviewOpen } from "../ui/screens.js";
@@ -372,7 +373,8 @@ async function askCoachQuestion(step) {
   renderWork();
   workBody.querySelector("#coach-status")?.focus();
   const showTried = showAskPerson(Math.min(hintsShown + 1, STUCK_HINTS.length), STUCK_HINTS.length);
-  const { facts, source } = stuckFacts({ kind: work.kind ?? getChosenKind(), step: step.text, tried: showTried ? askTried : "" });
+  const base = stuckFacts({ kind: work.kind ?? getChosenKind(), step: step.text, tried: showTried ? askTried : "" });
+  const { facts, source } = withRecordLines(base, recordLinesForStuck());
   const result = coachHelper() ? await runCoachMove({ moveKey: "stuckQuestion", facts, source }, abort.signal) : { fallback: true };
   if (run !== coachRun || result.aborted) {
     return;
@@ -393,6 +395,12 @@ async function askCoachQuestion(step) {
   }
 }
 
+// The few record lines the Stuck question may see: this class's kept steps and the student's own stuck or starting
+// patterns (design/memory-1-selector.md). Empty for most students, and then nothing extra is sent.
+function recordLinesForStuck() {
+  return selectLines({ moveKey: "stuckQuestion", course: work?.classLabel ?? "" }, loadLearner(), loadCourses());
+}
+
 // The question card on the Stuck view: the button, what is sent, and the line.
 function coachSection(step) {
   const wrap = el("div", undefined, { class: "ask" });
@@ -403,7 +411,8 @@ function coachSection(step) {
     ask.id = "coach-ask";
     wrap.append(ask);
     if (helper) {
-      wrap.append(el("p", showTried ? `This step, and what you wrote under I tried, are sent to ${helper.label}.` : `This step is sent to ${helper.label}.`, { class: "hint" }));
+      const sent = showTried ? `This step, and what you wrote under I tried, are sent to ${helper.label}.` : `This step is sent to ${helper.label}.`;
+      wrap.append(el("p", recordLinesForStuck().length > 0 ? `${sent} ${RECORD_SENT_HINT}` : sent, { class: "hint" }));
     }
   }
   const status = el("p", coachBusy ? "Thinking of a question..." : coachLine, { class: "gentle", id: "coach-status", tabindex: "-1", role: "status" });
