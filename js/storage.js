@@ -18,6 +18,7 @@ import { normalizeChats } from "./logic/chat-store.js";
 import { normalizeAbout } from "./logic/about-me.js";
 import { normalizeCalendarItems, normalizeCounts } from "./logic/calendar.js";
 import { normalizeDeviceAi } from "./logic/device-ai.js";
+import { normalizeLearner, recordToSave, emptyRecord } from "./logic/learner-record.js";
 
 export const STORAGE_KEY = "focusapp.v1";
 export const BACKUP_KEY = "focusapp.v1.backup";
@@ -437,11 +438,29 @@ export function saveCourses(items, storage = defaultStorage()) {
   return saveSection("courses", items.length === 0 ? null : items, storage);
 }
 
+// The learner record (design/memory-0-record.md): short lines about how this student works, in their own section.
+// Damaged or old data loads as an empty record; a bad line is left out and the rest still load.
+export function loadLearner(storage = defaultStorage()) {
+  if (!storage) {
+    return emptyRecord();
+  }
+  try {
+    return normalizeLearner(readSection(storage, "learner"));
+  } catch {
+    return emptyRecord();
+  }
+}
+
+// An empty record removes the section. Returns true only if the browser confirmed the save.
+export function saveLearner(record, storage = defaultStorage()) {
+  return saveSection("learner", recordToSave(record), storage);
+}
+
 // Delete everything the app remembers apart from the profile (the profile screen holds that):
 // parked thoughts, recall answers, did-that-help marks and the finished-step counts.
 // Returns true only if every section was confirmed gone.
 export function deleteRemembered(storage = defaultStorage()) {
-  const results = [saveParked([], storage), saveRecall([], storage), saveHelps([], storage), saveMoments([], storage), saveBlockAnswers([], storage), saveCourses([], storage), saveReflections([], storage), saveIntake(null, storage)];
+  const results = [saveParked([], storage), saveRecall([], storage), saveHelps([], storage), saveMoments([], storage), saveBlockAnswers([], storage), saveCourses([], storage), saveReflections([], storage), saveIntake(null, storage), saveLearner(emptyRecord(), storage)];
   return results.every(Boolean);
 }
 
