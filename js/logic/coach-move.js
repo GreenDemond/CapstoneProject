@@ -11,6 +11,7 @@ import { isProcessStep } from "./chat-steps.js";
 import { SPLIT_QUESTION } from "./step-editor.js";
 import { target as lengthTarget } from "./block-length.js";
 import { normalizeClassLabel } from "./class-label.js";
+import { REFLECT_FIXED_REPLY, judgesProgress } from "./reflection.js";
 
 export const NOTHING_WORD = "NOTHING";
 export const STEP_LENGTH = 200; // the iPhone's limits.stepLength
@@ -84,6 +85,21 @@ export const MOVES = {
     maxWords: 15,
     minWord: 5,
     fallback: SPLIT_QUESTION, // the web keeps its own fixed line, which says "more than one step"
+  },
+  // The weekly look-back reply (C5, PROG2): the iPhone's coach.moves.weeklyReflection, word for word.
+  weeklyReflection: {
+    rules:
+      "The student answered two questions about their week. Reply with exactly two sentences: first, restate one thing they said in their own words; second, one question about next week. Under 40 words in all. Do not praise or judge. Do not say whether a goal has been reached, how close they are, or whether they are on track. Do not mention attention or focus.",
+    ask: "Reply to these answers.",
+    shape: "twoSentences",
+    starts: ["would", "could", "what", "how", "which", "want", "will", "do"],
+    allow: [
+      "you", "said", "mentioned", "helped", "help", "would", "could", "like", "try", "that", "this", "again", "next", "week", "what", "how", "the", "for", "and",
+      "about", "one", "thing", "more", "less", "time", "with", "your", "have", "has", "was", "did", "does",
+    ],
+    maxWords: 40,
+    minWord: 3,
+    fallback: REFLECT_FIXED_REPLY,
   },
 };
 
@@ -172,13 +188,30 @@ function wordCount(text) {
   return text.split(/\s+/).filter((word) => word !== "").length;
 }
 
+// Abbreviations whose full stop would look like a sentence boundary: a reply with one falls back rather than guess.
+const ABBREVIATIONS = ["e.g.", "i.e.", "mr.", "mrs.", "ms.", "dr.", "p.m.", "a.m.", "vs.", "etc.", "u.s."];
+
+// The second sentence of a reply with exactly one boundary (a full stop or exclamation mark, a space, then a capital
+// letter or a digit), or null. Whole words only, so "problems." is not read as "ms.". Decimals have no space after.
+export function secondSentence(text) {
+  const lower = ` ${text.toLowerCase()}`;
+  if (ABBREVIATIONS.some((abbreviation) => lower.includes(` ${abbreviation}`))) {
+    return null;
+  }
+  const found = [...text.matchAll(/[.!]\s+(?=[A-Z0-9])/g)];
+  if (found.length !== 1) {
+    return null;
+  }
+  return text.slice(found[0].index + found[0][0].length);
+}
+
 // Checks a whole reply against a move. Fails closed. Returns one of:
 //   { outcome: "line", text }      passed every check
 //   { outcome: "nothing" }          the AI said NOTHING
 //   { outcome: "trustedAdult" }     the AI said the safety word
 //   { outcome: "fallback", why }    use the move's own fixed line ("empty" or "shape")
 // source: the student's own text the line may borrow words from (with the move's allow list).
-export function checkReply(reply, moveKey, { source = "", target = null, mustUse = [] } = {}) {
+export function checkReply(reply, moveKey, { source = "", target = null, mustUse = [], parts = null } = {}) {
   const move = MOVES[moveKey];
   if (!move || typeof reply !== "string") {
     return { outcome: "fallback", why: "empty" };
@@ -202,7 +235,7 @@ export function checkReply(reply, moveKey, { source = "", target = null, mustUse
   }
   const shape = { outcome: "fallback", why: "shape" };
   // A question for a person can be longer than a step.
-  const cap = move.shape === "askLine" ? Math.max(STEP_LENGTH, 300) : STEP_LENGTH;
+  const cap = move.shape === "askLine" || move.shape === "twoSentences" ? Math.max(STEP_LENGTH, 300) : STEP_LENGTH;
   if ([...text].length > cap || looksFinished(text, "short") || hasLongQuote(text)) {
     return shape;
   }
@@ -214,6 +247,17 @@ export function checkReply(reply, moveKey, { source = "", target = null, mustUse
   }
   if (move.shape === "askLine" && (text.split("?").length !== 2 || !text.endsWith("?") || hasColonSentence(text))) {
     return shape;
+  }
+  if (move.shape === "twoSentences") {
+    const second = secondSentence(text);
+    const start = second === null ? "" : firstWordLetters(second);
+    if (second === null || !text.endsWith("?") || text.split("?").length !== 2 || hasColonSentence(text) || !move.starts.includes(start)) {
+      return shape;
+    }
+    // A reply that says a goal is reached, near or on track, in words the student did not write, is not shown.
+    if (judgesProgress(text, parts ?? [source])) {
+      return shape;
+    }
   }
   if (move.maxWords > 0 && wordCount(text) > move.maxWords) {
     return shape;
@@ -432,4 +476,34 @@ export function tidyFacts({ on = "", tried = "", dontGet = "" }) {
     source: parts.join(" "),
     mustUse: [...new Set(wordsOf(parts[2], 4))],
   };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Weekly look-back reply (C5 with PROG2). After a tap that says what it sends: the student's answers and, only when
+// their goal is showing, the goal. One short line comes back, or the fixed "Noted. Same two questions next week."
+
+export const REFLECT_FACT_LABELS = {
+  helped: "What helped this week",
+  tryNext: "One thing to try next week",
+  goal: "The student's own goal",
+  toward: "What connected to the goal this week",
+};
+
+// goal: the goal text when it is showing and exists, else null. The third answer only counts with a goal. Returns
+// { facts, source, parts } or null when there is no answer to reply to (then nothing is sent).
+export function reflectionFacts({ helped = "", tryNext = "", toward = "", goal = null }) {
+  const one = (text, max) => String(text ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+  const goalText = goal === null ? "" : one(goal, 500);
+  const answers = [one(helped, 300), one(tryNext, 300), goalText === "" ? "" : one(toward, 300)];
+  if (answers.every((text) => text === "")) {
+    return null;
+  }
+  const facts = [
+    factLine(REFLECT_FACT_LABELS.helped, answers[0]),
+    factLine(REFLECT_FACT_LABELS.tryNext, answers[1]),
+    goalText === "" ? null : factLine(REFLECT_FACT_LABELS.goal, goalText),
+    factLine(REFLECT_FACT_LABELS.toward, answers[2]),
+  ].filter((line) => line !== null);
+  const parts = [answers[0], answers[1], ...(goalText === "" ? [] : [goalText, answers[2]])];
+  return { facts, source: parts.join(" "), parts };
 }

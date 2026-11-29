@@ -7,10 +7,14 @@ import { cardLines, removeIntakeAnswer, INTAKE_HEADING } from "../logic/focus-in
 import { removeItem } from "../logic/work-extras.js";
 import {
   REFLECT_HEADING, REFLECT_HELPED_QUESTION, REFLECT_TRY_QUESTION, REFLECT_HINT, REFLECT_DONE, REFLECT_FIXED_REPLY, REFLECT_NOTHING_LINE, REFLECT_HEADING_SAVED,
-  MAX_REFLECTION_LENGTH, addReflections, removeReflection, reflectionLine,
+  REFLECT_TOWARD_QUESTION, REFLECT_SHOW_GOAL, REFLECT_SHOW_NOTE, REFLECT_SEND_GOAL, REFLECT_SEND_NOTE, REFLECT_THINKING, REFLECT_FROM_AI,
+  MAX_REFLECTION_LENGTH, addReflections, removeReflection, reflectionLine, lookBackGoal, reflectGoalLine,
 } from "../logic/reflection.js";
+import { reflectionFacts } from "../logic/coach-move.js";
+import { TRUSTED_ADULT_LINE } from "../logic/chat.js";
+import { coachHelper, runCoachMove } from "../coach-ai.js";
 import {
-  loadMoments, saveMoments, loadHelps, saveHelps, loadParked, saveParked, loadRecall, saveRecall, loadCourses, saveCourses, loadBlockAnswers, saveBlockAnswers, loadReflections, saveReflections, deleteRemembered, loadIntake, saveIntake,
+  loadMoments, saveMoments, loadHelps, saveHelps, loadParked, saveParked, loadRecall, saveRecall, loadCourses, saveCourses, loadBlockAnswers, saveBlockAnswers, loadReflections, saveReflections, deleteRemembered, loadIntake, saveIntake, loadShowGoal, saveShowGoal, loadSendGoal, saveSendGoal, loadProfileState,
 } from "../storage.js";
 import { profileNotes, deleteProfileNote } from "./profile.js";
 import { el, button, announce } from "../ui/dom.js";
@@ -25,7 +29,12 @@ let confirmAll = false;
 let statusText = "";
 let reflectHelped = ""; // the two weekly answers being typed (memory only until Done)
 let reflectTry = "";
+let reflectToward = ""; // the third answer, about the goal
 let reflectReply = ""; // the line shown after Done
+let reflectFromAi = false; // the reply came from the AI helper (never saved)
+let reflectBusy = false;
+let reflectRun = 0;
+let reflectAbort = null;
 let dataChanged = null; // set by app.js: lets the home screen redraw its list of set-aside thoughts
 
 function readAll() {
@@ -60,15 +69,24 @@ function renderOverview() {
   body.append(button("What the app remembers", () => show("remembers")));
 }
 
-// Two optional questions about the week. The reply is a fixed line; no AI reads the answers.
+// Two optional questions about the week, and a third about the student's goal when it is showing. Done saves the
+// answers as lines and shows the fixed reply. When an AI helper is ready, a second button saves the same lines and
+// sends the answers (and the goal, if showing) to it for one checked line. The reply is never saved.
 function reflectionSection() {
   const wrap = el("div", undefined, { class: "reflection" });
   wrap.append(el("h3", REFLECT_HEADING), el("p", REFLECT_HINT, { class: "hint" }));
-  const reply = el("p", undefined, { class: "gentle", role: "status", id: "reflect-reply", tabindex: "-1" });
+  const goal = loadShowGoal() ? lookBackGoal(loadProfileState().profile) : null;
+  const hasGoal = goal !== null || lookBackGoal(loadProfileState().profile) !== null;
+  if (goal !== null) {
+    wrap.append(el("p", reflectGoalLine(goal), { class: "gentle", id: "reflect-goal" }));
+  }
   const boxes = [
     ["reflect-helped", REFLECT_HELPED_QUESTION, () => reflectHelped, (v) => { reflectHelped = v; }],
     ["reflect-try", REFLECT_TRY_QUESTION, () => reflectTry, (v) => { reflectTry = v; }],
   ];
+  if (goal !== null) {
+    boxes.push(["reflect-toward", REFLECT_TOWARD_QUESTION, () => reflectToward, (v) => { reflectToward = v; }]);
+  }
   for (const [id, label, get, set] of boxes) {
     wrap.append(el("label", label, { for: id }));
     const box = el("textarea", undefined, { id, rows: "2", maxlength: String(MAX_REFLECTION_LENGTH) });
@@ -76,25 +94,119 @@ function reflectionSection() {
     box.addEventListener("input", () => set(box.value));
     wrap.append(box);
   }
-  wrap.append(button(REFLECT_DONE, () => {
-    const before = loadReflections();
-    const next = addReflections(before, { helped: reflectHelped, tryNext: reflectTry }, new Date().toISOString());
-    if (next === before) {
-      reflectReply = REFLECT_NOTHING_LINE;
-    } else if (saveReflections(next)) {
-      reflectHelped = "";
-      reflectTry = "";
-      reflectReply = REFLECT_FIXED_REPLY;
-      dataChanged?.();
-    } else {
-      reflectReply = "That could not be saved here. Your words are still in the boxes.";
+  if (hasGoal) {
+    const row = el("p", undefined, { class: "chat-search" });
+    const tick = el("input", undefined, { type: "checkbox", id: "reflect-show-goal", "aria-describedby": "reflect-show-note" });
+    tick.checked = goal !== null;
+    tick.addEventListener("change", () => {
+      saveShowGoal(tick.checked);
+      render();
+      document.getElementById("reflect-show-goal")?.focus();
+    });
+    row.append(tick, el("label", REFLECT_SHOW_GOAL, { for: "reflect-show-goal" }));
+    wrap.append(row, el("p", REFLECT_SHOW_NOTE, { class: "hint", id: "reflect-show-note" }));
+  }
+  const helper = coachHelper();
+  if (goal !== null && helper) {
+    // Only when the goal shows and an AI could get it: the student's own choice, off at first (as on the iPhone).
+    const row = el("p", undefined, { class: "chat-search" });
+    const send = el("input", undefined, { type: "checkbox", id: "reflect-send-goal", "aria-describedby": "reflect-send-note" });
+    send.checked = loadSendGoal();
+    send.addEventListener("change", () => {
+      saveSendGoal(send.checked);
+      render();
+      document.getElementById("reflect-send-goal")?.focus();
+    });
+    row.append(send, el("label", REFLECT_SEND_GOAL, { for: "reflect-send-goal" }));
+    wrap.append(row, el("p", REFLECT_SEND_NOTE, { class: "hint", id: "reflect-send-note" }));
+  }
+  const goalForAi = goal !== null && loadSendGoal() ? goal : null;
+  const reply = el("p", undefined, { class: "gentle", role: "status", id: "reflect-reply", tabindex: "-1" });
+  wrap.append(button(REFLECT_DONE, () => finishReflection(false), "primary"));
+  if (helper) {
+    wrap.append(" ", button(`Done, and ask ${helper.label} for a reply`, () => finishReflection(true)));
+    wrap.append(el("p", `Sends to ${helper.label}: your answers${goalForAi !== null ? " and your goal" : ""}.`, { class: "hint", id: "reflect-sends" }));
+  }
+  wrap.append(reply);
+  if (reflectBusy) {
+    reply.textContent = REFLECT_THINKING;
+  } else {
+    reply.textContent = reflectReply;
+    if (reflectFromAi && reflectReply !== "") {
+      wrap.append(el("p", REFLECT_FROM_AI, { class: "hint" }));
     }
+  }
+  return wrap;
+}
+
+// Done (and, when ask is true, the reply from the AI helper). The goal is read now, so a change in My profile takes
+// effect at once. The answers are saved first; the reply is never saved.
+async function finishReflection(ask) {
+  if (reflectBusy) {
+    return;
+  }
+  const goal = loadShowGoal() ? lookBackGoal(loadProfileState().profile) : null;
+  const answers = { helped: reflectHelped, tryNext: reflectTry, toward: goal === null ? "" : reflectToward };
+  const before = loadReflections();
+  const next = addReflections(before, answers, new Date().toISOString());
+  reflectFromAi = false;
+  if (next === before) {
+    reflectReply = REFLECT_NOTHING_LINE;
     render();
     document.getElementById("reflect-reply")?.focus();
-  }, "primary"));
-  wrap.append(reply);
-  reply.textContent = reflectReply;
-  return wrap;
+    return;
+  }
+  if (!saveReflections(next)) {
+    reflectReply = "That could not be saved here. Your words are still in the boxes.";
+    render();
+    document.getElementById("reflect-reply")?.focus();
+    return;
+  }
+  // The goal and the answer about it go to the AI only when "Use my goal in the AI's reply" is on.
+  const goalForAi = goal !== null && loadSendGoal() ? goal : null;
+  const request = ask ? reflectionFacts({ ...answers, toward: goalForAi === null ? "" : answers.toward, goal: goalForAi }) : null;
+  reflectHelped = "";
+  reflectTry = "";
+  reflectToward = "";
+  reflectReply = REFLECT_FIXED_REPLY;
+  dataChanged?.();
+  if (request === null || !coachHelper()) {
+    render();
+    document.getElementById("reflect-reply")?.focus();
+    return;
+  }
+  const run = reflectRun;
+  const abort = new AbortController();
+  reflectAbort = abort;
+  reflectBusy = true;
+  render();
+  document.getElementById("reflect-reply")?.focus();
+  const result = await runCoachMove({ moveKey: "weeklyReflection", facts: request.facts, source: request.source, parts: request.parts }, abort.signal);
+  if (run !== reflectRun || result.aborted) {
+    return;
+  }
+  reflectBusy = false;
+  reflectAbort = null;
+  if (result.line) {
+    reflectReply = result.line;
+    reflectFromAi = true;
+  } else if (result.trustedAdult) {
+    reflectReply = TRUSTED_ADULT_LINE;
+  } else {
+    reflectReply = REFLECT_FIXED_REPLY; // NOTHING, a failure or a failed check: the fixed line
+  }
+  if (view === "overview") {
+    render();
+    document.getElementById("reflect-reply")?.focus();
+  }
+}
+
+// Leaving the screen stops a reply that is on its way; a late one is ignored.
+function cancelReflection() {
+  reflectRun += 1;
+  reflectAbort?.abort();
+  reflectAbort = null;
+  reflectBusy = false;
 }
 
 // A group of saved lines. Each line has its own Delete.
@@ -218,12 +330,15 @@ function render() {
 }
 
 function leave() {
+  cancelReflection();
   showScreen("home");
   openButton.focus();
 }
 
 function openLooking() {
+  cancelReflection();
   reflectReply = "";
+  reflectFromAi = false;
   view = "overview";
   confirmAll = false;
   statusText = "";
