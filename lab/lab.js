@@ -74,13 +74,17 @@ $("load").addEventListener("click", async () => {
   generate = null;
   $("run").disabled = true;
   const started = performance.now();
+  status(`Loading with ${engine}...`);
   try {
     if (engine === "chrome") {
       if (typeof LanguageModel === "undefined") { status("This browser has no built-in AI (LanguageModel is missing)."); return; }
+      status("Asking Chrome if the built-in AI is available...");
       const availability = await LanguageModel.availability(CHROME_OPTIONS);
+      status(`Chrome says: ${availability}.${availability === "available" ? "" : " Starting the model download if needed. This can take several minutes with no progress shown at first. To watch it, open chrome://on-device-internals in another tab."}`);
       if (availability === "unavailable") { status("Chrome says the built-in AI is unavailable on this device."); return; }
       // Creating a session (after this click) starts the model download if needed.
       const first = await LanguageModel.create({ ...CHROME_OPTIONS, monitor(m) { m.addEventListener("downloadprogress", (e) => status(`Downloading Gemini Nano ${Math.round(e.loaded * 100)}%`)); } });
+      status("Model is ready. Testing one reply...");
       first.destroy();
       // A fresh session for each assignment, so one assignment never leaks into the next.
       generate = async (messages) => {
