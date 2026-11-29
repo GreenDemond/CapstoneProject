@@ -158,7 +158,7 @@ $("run").addEventListener("click", async () => {
     status(`Running ${i + 1} of ${n}: ${f.name}`);
     const t = performance.now();
     let reply = "";
-    let outcome = "";
+    let outcome;
     try {
       reply = await generate(body.messages, body.max_tokens, penalty);
       const read = readSuggestReply(reply, 4);

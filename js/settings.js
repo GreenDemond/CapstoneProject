@@ -38,6 +38,7 @@ import { setTextWithSaid } from "./ui/service-said.js";
 import { hasOtherReady } from "./logic/service-failure.js";
 import { renderTalkSettings } from "./chat-settings.js";
 import { renderMoveSection, resetHelpersFile, clearTypedPassphrases } from "./settings-helpers-file.js";
+import { renderDeviceAiSection } from "./device-ai-settings.js";
 
 let aiSettings = loadAiSettings();
 const listeners = [];
@@ -162,6 +163,9 @@ async function renderList(message = "", focusSelector = null) {
     heading,
     el("p", { class: "hint", text: "An AI helper can suggest steps for your assignment. It's optional. Without one, you still get the built-in steps." }),
   );
+  const deviceSection = el("div", { id: "device-ai", class: "device-ai" });
+  root.append(deviceSection);
+  renderDeviceAiSection(deviceSection, notify);
 
   const inUse = inUseHelper(aiSettings.services, aiSettings.chosenId);
   const cards = el("ul", { class: "helper-cards" });

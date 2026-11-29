@@ -16,6 +16,7 @@ import { normalizeChatSettings } from "./logic/chat-settings.js";
 import { normalizeChats } from "./logic/chat-store.js";
 import { normalizeAbout } from "./logic/about-me.js";
 import { normalizeCalendarItems, normalizeCounts } from "./logic/calendar.js";
+import { normalizeDeviceAi } from "./logic/device-ai.js";
 
 export const STORAGE_KEY = "focusapp.v1";
 export const BACKUP_KEY = "focusapp.v1.backup";
@@ -456,6 +457,23 @@ export function loadAbout(storage = defaultStorage()) {
 // Returns true only if the browser confirmed the save. Text is cut to its limits.
 export function saveAbout(about, storage = defaultStorage()) {
   return saveSection("about", normalizeAbout(about), storage);
+}
+
+// AI on this device (design/on-device-ai.md): only whether the student turned it on. Anything else loads as off.
+export function loadDeviceAi(storage = defaultStorage()) {
+  if (!storage) {
+    return normalizeDeviceAi(null);
+  }
+  try {
+    return normalizeDeviceAi(readSection(storage, "deviceAi") ?? null);
+  } catch {
+    return normalizeDeviceAi(null);
+  }
+}
+
+// Off removes the section. Returns true only if the browser confirmed the save.
+export function saveDeviceAi(on, storage = defaultStorage()) {
+  return saveSection("deviceAi", on === true ? { on: true } : null, storage);
 }
 
 // Saved chats live in their own key, so a full chat store can never stop the steps, profile,
