@@ -548,6 +548,23 @@ export function saveDeviceAi(on, storage = defaultStorage()) {
   return saveSection("deviceAi", on === true ? { on: true } : null, storage);
 }
 
+// Whether Suggest some to start uses the AI on this device rather than an AI helper (design/on-device-ai.md, "Alongside
+// AI helpers"). Only true is stored; anything else loads as false. It has no effect unless the AI on this device is on.
+export function loadDevicePicked(storage = defaultStorage()) {
+  if (!storage) {
+    return false;
+  }
+  try {
+    return readSection(storage, "deviceAiPick")?.use === true;
+  } catch {
+    return false;
+  }
+}
+
+export function saveDevicePicked(picked, storage = defaultStorage()) {
+  return saveSection("deviceAiPick", picked === true ? { use: true } : null, storage);
+}
+
 // Voice (design/voice.md): the Read aloud and Talk switches, the voice, the speed, and whether the privacy line was shown.
 // Never audio and never the words. All off when nothing is saved. Not part of a saved copy: it belongs to this browser.
 export function loadVoice(storage = defaultStorage()) {

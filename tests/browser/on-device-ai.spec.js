@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { openSettings } from "./helpers/ai.js";
+import { openSettings, standIn, addOther } from "./helpers/ai.js";
 
 // AI on this device (design/on-device-ai.md). The test browser has no WebGPU and no Chrome built-in AI, so the
 // Chrome path uses a stand-in LanguageModel added before the page loads. No model is downloaded.
@@ -149,4 +149,40 @@ test("the copied library loads from this server under the page rule, and no mode
   expect(loaded).toBe(true);
   expect(outside).toEqual([]);
   expect(problems.filter((t) => /Content Security Policy/i.test(t))).toEqual([]);
+});
+
+test("alongside an AI helper: the menu offers the AI on this device, picks it after Turn it on, and can switch back", async ({ page }) => {
+  await chromeStandIn(page, GOOD);
+  await standIn(page);
+  await openSettings(page);
+  await addOther(page, { name: "Helper" });
+  const seen = await standIn(page, { content: "Read the chapter\nList the key ideas\nWrite one summary line" });
+  await page.getByRole("button", { name: "Turn it on" }).click();
+  await expect(page.locator("#device-ai-status")).toHaveText("Ready. Suggest some to start can use it.");
+  await page.getByRole("button", { name: "Back to home", exact: true }).click();
+
+  // Just turned on, so it is the one used; the helper is still in the menu.
+  const menu = page.getByLabel("Which AI helper?");
+  await expect(menu).toHaveValue("device-ai");
+  await expect(menu.locator("option")).toHaveText(["Helper", "AI on this device"]);
+  await expect(page.locator("#ai-status")).toHaveText("Using: the AI on this device");
+  await suggest(page);
+  await expect(page.locator("#message")).toHaveText("Suggested by the AI on this device. Change anything you like.");
+  expect(await page.evaluate(() => globalThis.__prompts.length)).toBe(1);
+  expect(seen.chat).toHaveLength(0);
+
+  // Switch to the helper: Suggest goes to it, and the choice survives a reload.
+  await menu.selectOption("Helper");
+  await expect(page.locator("#ai-status")).toHaveText("Using: Helper");
+  await expect(page.locator("#ai-use-label")).toHaveText("Use Helper to suggest steps");
+  await page.getByRole("button", { name: "Suggest some to start" }).click();
+  await expect(page.locator("#message")).toContainText("Suggested by an AI");
+  expect(seen.chat).toHaveLength(1);
+  await page.reload();
+  await expect(page.getByLabel("Which AI helper?")).toHaveValue(/^(?!device-ai)/);
+  await expect(page.locator("#ai-status")).toHaveText("Using: Helper");
+
+  // And back to the device.
+  await page.getByLabel("Which AI helper?").selectOption("AI on this device");
+  await expect(page.locator("#ai-status")).toHaveText("Using: the AI on this device");
 });

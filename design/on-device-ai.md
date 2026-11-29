@@ -49,3 +49,11 @@ Transformers.js 4.3.2 (Apache-2.0, with ONNX Runtime Web, MIT) is copied from `n
 ## Fix 2026-11-29: Gemma could not start
 On the parent's Mac, Turn it on failed. Reproduced in a WebGPU test browser: the library rebuilt its WebAssembly helper as a `blob:` script ("no available backend found"), and the page rule `script-src 'self' 'wasm-unsafe-eval'` blocks blob scripts. Fix: `env.useWasmCache = false`, so the helper loads straight from `js/vendor/`; the page rule stays as strict. Confirmed in the test browser (Gemma starts) and by the parent (works on his Mac). Also: when it cannot start, Settings shows a closed **What happened** with the browser's own message, for reporting from other devices; and the paste screen says "Using: the AI on this device" instead of "No AI is set up yet" when it is on.
 
+## Alongside AI helpers (2026-11-29)
+Parent: "how can i have the browser ai as an option along side ai helpers". Before, it was used only when no AI helper was ready. Now:
+- The paste screen's **Which AI helper?** menu lists the AI helpers and, when the AI on this device is on and this device can run it, **AI on this device**.
+- Turning it on in Settings picks it for Suggest some to start. Picking a helper in the menu switches back; picking AI on this device switches again. The pick is remembered (`deviceAiPick: { use: true }`, only true is stored).
+- The pick only changes Suggest some to start. Talk and the coaching moves keep using the chosen AI helper, because the device AI was only tested on step lists.
+- The status line says "Using: the AI on this device" or "Using: <helper>"; the tick box and privacy line follow the pick.
+- With no AI helper, it works as before (the device is used, no menu).
+

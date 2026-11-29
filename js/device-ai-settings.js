@@ -1,6 +1,6 @@
 // The "AI on this device" part of Settings (design/on-device-ai.md). Off until the student turns it on.
 // All text is set with textContent.
-import { loadDeviceAi, saveDeviceAi } from "./storage.js";
+import { loadDeviceAi, saveDeviceAi, saveDevicePicked } from "./storage.js";
 import { engineLine } from "./logic/device-ai.js";
 import { detectEngine, prepareEngine, removeDownload, lastStartProblem } from "./device-ai-engine.js";
 
@@ -59,6 +59,7 @@ export async function renderDeviceAiSection(container, changed = () => {}) {
     busy = false;
     if (ready) {
       saveDeviceAi(true);
+      saveDevicePicked(true); // just turned on, so Suggest some to start uses it; the paste screen menu can switch back
       changed();
       draw("Ready. Suggest some to start can use it.");
     } else {
