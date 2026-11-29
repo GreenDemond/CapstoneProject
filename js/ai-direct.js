@@ -121,11 +121,11 @@ async function postWithThinking(service, key, body, signal) {
 // Suggest some to start. Returns { steps }, { trustedAdult: true }, or { error } with a plain line (paste screen
 // wording). effortRefused: true is added when the AI refused the thinking setting.
 // input: { text, kind (an id such as "problem-set"), className (optional), count (3, 5 or 8) }.
-export async function askService(service, key, { text, kind, className = "", count, otherReady = false, aboutMe = null }, signal) {
+export async function askService(service, key, { text, kind, className = "", count, otherReady = false, aboutMe = null, classSteps = [] }, signal) {
   if (text.length > MAX_TEXT) {
     return { error: "That text is too long to send. Shorten it and try again." };
   }
-  const result = await postWithThinking(service, key, buildSuggestBody({ model: service.model, kind, text, className, count, maxTokens: 1500, aboutMe }), signal);
+  const result = await postWithThinking(service, key, buildSuggestBody({ model: service.model, kind, text, className, count, maxTokens: 1500, aboutMe, classSteps }), signal);
   if (result.failed) {
     return { error: COULDNT_REACH };
   }
