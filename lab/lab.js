@@ -81,7 +81,7 @@ $("load").addEventListener("click", async () => {
       status("Asking Chrome if the built-in AI is available...");
       const availability = await LanguageModel.availability(CHROME_OPTIONS);
       status(`Chrome says: ${availability}.${availability === "available" ? "" : " Starting the model download if needed. This can take several minutes with no progress shown at first. To watch it, open chrome://on-device-internals in another tab."}`);
-      if (availability === "unavailable") { status("Chrome says the built-in AI is unavailable on this device."); return; }
+      if (availability === "unavailable") { status("Chrome says the built-in AI is unavailable on this device. Common causes: a work or school policy turns it off (check chrome://policy), too little free disk, or not enough GPU or RAM. chrome://on-device-internals shows more."); return; }
       // Creating a session (after this click) starts the model download if needed.
       const first = await LanguageModel.create({ ...CHROME_OPTIONS, monitor(m) { m.addEventListener("downloadprogress", (e) => status(`Downloading Gemini Nano ${Math.round(e.loaded * 100)}%`)); } });
       status("Model is ready.");
