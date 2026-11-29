@@ -1169,3 +1169,16 @@ body.has-tabs input, body.has-tabs textarea, body.has-tabs select, body.has-tabs
 .rejected-steps .rejected-why {
   margin: 0.25rem 0;
 }
+
+/* Voice (design/voice.md): the microphone and Read this step buttons. Nothing here shows unless the student turned voice on. */
+.voice-row {
+  margin: 0.25rem 0 0.75rem;
+}
+
+.voice-row .voice-line {
+  margin: 0.25rem 0 0;
+}
+
+.voice-explain {
+  margin: 0.25rem 0;
+}

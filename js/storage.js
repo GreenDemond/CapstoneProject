@@ -18,6 +18,7 @@ import { normalizeChats } from "./logic/chat-store.js";
 import { normalizeAbout } from "./logic/about-me.js";
 import { normalizeCalendarItems, normalizeCounts } from "./logic/calendar.js";
 import { normalizeDeviceAi } from "./logic/device-ai.js";
+import { normalizeVoice, voiceToSave } from "./logic/voice.js";
 
 export const STORAGE_KEY = "focusapp.v1";
 export const BACKUP_KEY = "focusapp.v1.backup";
@@ -526,6 +527,24 @@ export function loadDeviceAi(storage = defaultStorage()) {
 // Off removes the section. Returns true only if the browser confirmed the save.
 export function saveDeviceAi(on, storage = defaultStorage()) {
   return saveSection("deviceAi", on === true ? { on: true } : null, storage);
+}
+
+// Voice (design/voice.md): the Read aloud and Talk switches, the voice, the speed, and whether the privacy line was shown.
+// Never audio and never the words. All off when nothing is saved. Not part of a saved copy: it belongs to this browser.
+export function loadVoice(storage = defaultStorage()) {
+  if (!storage) {
+    return normalizeVoice(null);
+  }
+  try {
+    return normalizeVoice(readSection(storage, "voice") ?? null);
+  } catch {
+    return normalizeVoice(null);
+  }
+}
+
+// All defaults removes the section. Returns true only if the browser confirmed the save.
+export function saveVoice(voice, storage = defaultStorage()) {
+  return saveSection("voice", voiceToSave(voice), storage);
 }
 
 // Saved chats live in their own key, so a full chat store can never stop the steps, profile,
