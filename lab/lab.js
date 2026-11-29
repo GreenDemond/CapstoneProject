@@ -29,11 +29,14 @@ $("engine").addEventListener("change", () => { fillModels(); const e = $("engine
 async function inventoryHub() {
   status("Asking Hugging Face for ONNX chat models...");
   try {
-    const url = "https://huggingface.co/api/models?author=onnx-community&pipeline_tag=text-generation&sort=downloads&direction=-1&limit=60&search=instruct";
-    const found = (await (await fetch(url)).json()).map((m) => m.id);
+    // Gemma names say "-it", not "instruct", so search for both words and merge.
+    const base = "https://huggingface.co/api/models?author=onnx-community&pipeline_tag=text-generation&sort=downloads&direction=-1&limit=60&search=";
+    const lists = await Promise.all(["instruct", "-it", "gemma"].map(async (word) => (await (await fetch(base + word)).json()).map((m) => m.id)));
+    const found = [...new Set(lists.flat())];
     const small = found.filter((id) => /(0\.5b|0\.6b|1b|1\.5b|1\.7b|2b|270m|135m|360m)/i.test(id));
     const first = "onnx-community/Qwen2.5-0.5B-Instruct"; // the chosen default: always first
-    const list = [first, ...(small.length > 0 ? small : found).filter((id) => id !== first)];
+    const gemma = "onnx-community/gemma-3-1b-it-ONNX";
+    const list = [first, gemma, ...(small.length > 0 ? small : found).filter((id) => id !== first && id !== gemma)];
     $("model").replaceChildren(...list.map((id) => Object.assign(document.createElement("option"), { value: id, textContent: id })));
     status(`Found ${list.length} small ONNX chat models. Pick one, then press "Load model". Sizes are on each model's Hugging Face page.`);
   } catch (e) { status(`Could not get the list (the built-in short list stays): ${e.message || e}`); }
