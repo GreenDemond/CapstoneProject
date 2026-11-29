@@ -84,7 +84,7 @@ $("load").addEventListener("click", async () => {
       if (availability === "unavailable") { status("Chrome says the built-in AI is unavailable on this device."); return; }
       // Creating a session (after this click) starts the model download if needed.
       const first = await LanguageModel.create({ ...CHROME_OPTIONS, monitor(m) { m.addEventListener("downloadprogress", (e) => status(`Downloading Gemini Nano ${Math.round(e.loaded * 100)}%`)); } });
-      status("Model is ready. Testing one reply...");
+      status("Model is ready.");
       first.destroy();
       // A fresh session for each assignment, so one assignment never leaks into the next.
       generate = async (messages) => {
