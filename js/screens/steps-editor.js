@@ -18,7 +18,7 @@ import {
   noteFor,
 } from "../logic/step-editor.js";
 import { STEP_TIPS_TITLE, STEP_TIPS_LINES } from "../logic/step-count.js";
-import { loadStepTipsHidden, saveStepTipsHidden } from "../storage.js";
+import { loadStepTipsHidden, saveStepTipsHidden, loadAbout } from "../storage.js";
 import {
   ownMissing,
   OWN_EDITOR_TITLE,
@@ -28,6 +28,8 @@ import {
   OWN_LEAVE_LABEL,
 } from "../logic/own-steps.js";
 import { coachHelper, runIdea, runCoachMove } from "../coach-ai.js";
+import { rate } from "../learner.js";
+import { feedbackRow } from "../ui/feedback-row.js";
 import { NUDGE_ASK_LABEL, nudgeKey, canAskNudge, nudgeFacts, IDEA_BUTTON, IDEA_THINKING, IDEA_FROM_AI, IDEA_USE, IDEA_NO, IDEA_CALM_LINE, IDEA_NEEDS_TEXT_LINE, placeIdea } from "../logic/coach-move.js";
 import { el, button } from "../ui/dom.js";
 import { fillCheck } from "./step-check.js";
@@ -62,6 +64,8 @@ let ideaRun = 0;
 // Split nudge question (design/coach-split-nudge.md). Memory only, for this visit to the editor.
 let nudgeAsked = new Set(); // step texts (see nudgeKey) already asked about
 let nudgeLines = new Map(); // nudgeKey -> the AI's question, or the trusted-adult line
+let nudgeAiKeys = new Set(); // keys whose line is the AI's question (so it can be rated)
+let nudgeRated = new Set(); // keys whose AI question was rated
 let nudgeBusy = false;
 let nudgeAbort = null;
 let nudgeRun = 0;
@@ -73,6 +77,8 @@ function resetNudge() {
   nudgeAbort = null;
   nudgeAsked = new Set();
   nudgeLines = new Map();
+  nudgeAiKeys = new Set();
+  nudgeRated = new Set();
   nudgeBusy = false;
 }
 
@@ -107,6 +113,7 @@ async function askNudge(index) {
   nudgeAbort = null;
   if (result.line) {
     nudgeLines.set(key, result.line);
+    nudgeAiKeys.add(key);
   } else if (result.trustedAdult) {
     nudgeLines.set(key, TRUSTED_ADULT_LINE);
   } // NOTHING or a fallback: the fixed line stays
@@ -124,6 +131,9 @@ function fillNote(holder, index) {
   }
   const key = nudgeKey(draft[index]);
   holder.append(el("span", note.kind === "split" && nudgeLines.has(key) ? nudgeLines.get(key) : note.text), " ");
+  if (note.kind === "split" && nudgeAiKeys.has(key)) {
+    holder.append(feedbackRow({ move: "splitNudge", what: "the AI's question", rated: nudgeRated.has(key), onRate: (rating, move) => { nudgeRated.add(key); rate(rating, move); } }), " ");
+  }
   if (note.kind === "split") {
     const helper = coachHelper();
     if (helper && canAskNudge({ text: draft[index], asked: nudgeAsked, busy: nudgeBusy })) {
@@ -342,7 +352,7 @@ async function giveIdea() {
   ideaAbort = abort;
   focusTarget = "#idea-status";
   render();
-  const result = coachHelper() ? await runIdea({ kind: context.kind, assignment: context.assignment, className: context.className, stepsSoFar: cleanSteps(draft) }, abort.signal) : { fallback: true };
+  const result = coachHelper() ? await runIdea({ kind: context.kind, assignment: context.assignment, className: context.className, stepsSoFar: cleanSteps(draft), aboutMe: loadAbout() }, abort.signal) : { fallback: true };
   if (run !== ideaRun || result.aborted) {
     return;
   }

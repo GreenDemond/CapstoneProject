@@ -72,9 +72,10 @@ test("an OpenRouter service defaults to openrouter/free, and another service has
   assert.equal(other.model, "");
 });
 
-test("a Google service defaults to models/gemini-flash-lite-latest; a typed model wins; other hosts are unchanged", () => {
+test("a Google service defaults to models/gemma-4-26b-a4b-it; a typed model wins; other hosts are unchanged", () => {
   const google = addService([], { label: "G", url: "https://generativelanguage.googleapis.com/v1beta/openai" }).list[0];
-  assert.equal(google.model, "models/gemini-flash-lite-latest");
+  assert.equal(google.model, "models/gemma-4-26b-a4b-it");
+  assert.equal(google.effort, "minimal");
   const typed = addService([], { label: "G", url: "https://generativelanguage.googleapis.com/v1beta/openai", model: "models/gemini-x" }).list[0];
   assert.equal(typed.model, "models/gemini-x");
   assert.equal(addService([], { label: "O", url: "https://other.example.com" }).list[0].model, "");

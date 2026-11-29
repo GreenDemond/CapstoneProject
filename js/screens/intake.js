@@ -1,6 +1,7 @@
 // "How I like to work": four one-tap questions, then a first-guess card (design/focus-intake.md).
-// Nothing is saved. Closing the screen clears it.
-import { QUESTIONS, cardLines } from "../logic/focus-intake.js";
+// Each answer is saved on this device as it is tapped (design/intake-saved.md). They are only starting picks.
+import { QUESTIONS, cardLines, setIntakeAnswer, SAVED_NOTE } from "../logic/focus-intake.js";
+import { loadIntake, saveIntake } from "../storage.js";
 import { el, button } from "../ui/dom.js";
 import { showScreen } from "../ui/screens.js";
 
@@ -10,6 +11,7 @@ const openIntake = document.getElementById("open-intake");
 
 let intakeAnswers = {};
 let intakeView = "start"; // "start", "card", or a question index
+let intakeSaved = true;
 let changingId = null; // set while a card line's Change button is in use
 function renderIntake() {
   intakeBody.replaceChildren();
@@ -18,7 +20,7 @@ function renderIntake() {
   if (intakeView === "start") {
     intakeBody.append(
       el("p", "Four quick taps. They give a first guess, and you can change any line. There are no right answers.", { class: "hint" }),
-      el("p", "Your answers are kept only while this page stays open.", { class: "hint" }),
+      el("p", SAVED_NOTE, { class: "hint" }),
       button("Start", () => showIntakeView(0), "primary"),
     );
     return;
@@ -36,6 +38,7 @@ function renderIntake() {
     intakeBody.append(
       list,
       el("p", "This is only a first guess. You can change any line any time.", { class: "hint" }),
+      ...(intakeSaved ? [] : [el("p", "That could not be saved here, so it will be gone when you leave.", { class: "message" })]),
       button("Back to home", closeIntake, "primary"),
     );
     return;
@@ -66,7 +69,8 @@ function showIntakeView(view) {
 }
 
 function answer(id, value) {
-  intakeAnswers[id] = value;
+  intakeAnswers = setIntakeAnswer(intakeAnswers, id, value);
+  intakeSaved = saveIntake(intakeAnswers);
   if (changingId !== null) {
     changingId = null;
     showIntakeView("card");
@@ -82,7 +86,8 @@ function changeLine(id) {
 }
 
 function openIntakeScreen() {
-  intakeAnswers = {};
+  intakeAnswers = loadIntake() ?? {};
+  intakeSaved = true;
   changingId = null;
   showScreen("intake");
   showIntakeView("start");

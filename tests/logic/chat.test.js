@@ -158,3 +158,11 @@ test("missing or odd annotations give no sources and never crash", () => {
   }
   assert.deepEqual(readChatReply({ choices: [{ message: { content: "Hi" } }] }).sources, []);
 });
+
+test("cleanGuide removes invisible characters: soft hyphen, zero-width, bidi controls and tag characters", async () => {
+  const { cleanGuide, stripInvisible } = await import("../../js/logic/chat.js");
+  const hidden = "ok\u00AD\u200Bay\u200E\u200F\u2060\uFEFF \u202Aa\u202E\u2066b\u2069 \u{E0041}\u{E007F}end";
+  assert.equal(stripInvisible(hidden), "okay ab end");
+  assert.equal(cleanGuide(hidden), "okay ab end");
+  assert.equal(cleanGuide("Caf\u00e9 \u{1F600} stays"), "Caf\u00e9 \u{1F600} stays"); // ordinary text and emoji are kept
+});

@@ -30,12 +30,16 @@ import {
   GEMINI_BLOCKED,
   GEMINI_PRIVACY,
   GOOGLE_KEY_PAGE,
-  GOOGLE_EFFORT_HINT,
+  googleEffortHint,
 } from "./logic/settings-flow.js";
 import { testService, listModels } from "./ai-direct.js";
 import { announce } from "./ui/dom.js";
+import { setTextWithSaid } from "./ui/service-said.js";
+import { hasOtherReady } from "./logic/service-failure.js";
 import { renderTalkSettings } from "./chat-settings.js";
 import { renderMoveSection, resetHelpersFile, clearTypedPassphrases } from "./settings-helpers-file.js";
+import { renderDeviceAiSection } from "./device-ai-settings.js";
+import { renderVoiceSection } from "./voice-settings.js";
 
 let aiSettings = loadAiSettings();
 const listeners = [];
@@ -113,9 +117,10 @@ function show(name) {
   }
 }
 
-function setMessage(text) {
+function setMessage(text, detail = null) {
   if (msgEl) {
-    announce(msgEl, text);
+    const node = msgEl;
+    requestAnimationFrame(() => setTextWithSaid(node, text, detail));
   }
 }
 
@@ -159,6 +164,12 @@ async function renderList(message = "", focusSelector = null) {
     heading,
     el("p", { class: "hint", text: "An AI helper can suggest steps for your assignment. It's optional. Without one, you still get the built-in steps." }),
   );
+  const deviceSection = el("div", { id: "device-ai", class: "device-ai" });
+  root.append(deviceSection);
+  renderDeviceAiSection(deviceSection, notify);
+  const voiceSection = el("div", { id: "voice-settings", class: "voice-settings" });
+  root.append(voiceSection);
+  renderVoiceSection(voiceSection);
 
   const inUse = inUseHelper(aiSettings.services, aiSettings.chosenId);
   const cards = el("ul", { class: "helper-cards" });
@@ -351,8 +362,8 @@ function renderServiceStep() {
     { class: "choices" },
     el("legend", { class: "visually-hidden", text: "Which service?" }),
     radioOption("service-openrouter", "OpenRouter", "A popular service with many AIs. You need a key. An adult may need to make the account.", flow.provider === "openrouter"),
-    radioOption("service-gemini", "Google Gemini", "Google's AI. Needs a key from your Google account.", flow.provider === "google"),
     radioOption("service-gemma", "Google Gemma", GEMMA_HINT, flow.provider === "gemma"),
+    radioOption("service-gemini", "Google Gemini", "Google's AI. Needs a key from your Google account.", flow.provider === "google"),
     radioOption("service-other", "Another service", "An AI on a computer or service you already have.", flow.provider === "other"),
   );
   const addressInput = el("input", { id: "flow-address", type: "text", autocomplete: "off", spellcheck: "false", value: flow.address });
@@ -739,7 +750,7 @@ async function renderCheckStep() {
     return;
   }
   flow.lastKind = result.kind;
-  setMessage(setupMessage(result.kind, flow.url));
+  setMessage(setupMessage(result.kind, flow.url, hasOtherReady(aiSettings.services, flow.serviceId)), result);
   const retry = button("Try again", () => goStep("check"), { primary: true, id: "flow-retry" });
   actions.append(retry);
   const fixStep = stepToFix(result.kind);
@@ -946,7 +957,7 @@ function renderManage(focusSelector = null) {
       setMessage("Saved.");
     });
     root.append(
-      el("div", { class: "manage-row" }, el("p", {}, el("label", { for: "effort-pick", text: "How hard should the AI think?" }), " ", pick), el("p", { class: "hint", text: google ? GOOGLE_EFFORT_HINT : "Low is a good balance. Not every AI supports this; if it doesn't, it uses its own setting." })),
+      el("div", { class: "manage-row" }, el("p", {}, el("label", { for: "effort-pick", text: "How hard should the AI think?" }), " ", pick), el("p", { class: "hint", text: google ? googleEffortHint(item.model) : "Low is a good balance. Not every AI supports this; if it doesn't, it uses its own setting." })),
     );
   }
 
@@ -997,7 +1008,7 @@ async function testAgain(item) {
     manage = { id: item.id, mode: null, message: "It works." };
     renderManage("#test-again");
   } else {
-    setMessage(setupMessage(result.kind, item.url));
+    setMessage(setupMessage(result.kind, item.url, hasOtherReady(aiSettings.services, item.id)), result);
   }
 }
 

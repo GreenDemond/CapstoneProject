@@ -6,7 +6,7 @@ import { cleanPastedText, limitPaste } from "../logic/clean-text.js";
 import { KINDS, DEFAULT_STEP_COUNT, starterStepsFor, withTwoMinuteStart, showingLine } from "../logic/starter-steps.js";
 import { suggestKind, findRequirements } from "../logic/heuristics.js";
 import { normalizeStepCount, DEFAULT_PICKED_COUNT } from "../logic/step-count.js";
-import { loadWork, loadParked, loadCourses, loadLookbackCardDate, saveLookbackCardDate, takeSkipLookbackClock } from "../storage.js";
+import { loadWork, loadParked, loadCourses, loadLookbackCardDate, saveLookbackCardDate, takeSkipLookbackClock, loadAbout, loadDeviceAi, loadDevicePicked, saveDevicePicked } from "../storage.js";
 import { courseFor, offerLine, offerButton } from "../logic/courses.js";
 import { normalizeClassLabel, classLine, CLASS_LABEL_TITLE, CLASS_LABEL_HINT } from "../logic/class-label.js";
 import {
@@ -18,6 +18,10 @@ import { currentIndex, allDone } from "../logic/work.js";
 import { inUseHelper, usableServices, pasteStatus, isReady, effortRefusedLine } from "../logic/ai-services.js";
 import { readKey } from "../keystore.js";
 import { askService } from "../ai-direct.js";
+import { detectEngine, askDevice } from "../device-ai-engine.js";
+import { setTextWithSaid } from "../ui/service-said.js";
+import { rejectedNode, clearRejected } from "../ui/rejected-steps.js";
+import { hasOtherReady } from "../logic/service-failure.js";
 import { coachHelper } from "../coach-ai.js";
 import { initSettings, getAiSettings, onAiChange, setChosenHelper } from "../settings.js";
 import { showScreen, currentScreenName, openStepsPreview, setStepsPreviewOpen, registerOnLeaveHome } from "../ui/screens.js";
@@ -159,6 +163,15 @@ showButton.addEventListener("click", async () => {
     }
     return;
   }
+  if (deviceToUse()) {
+    suggesting = true;
+    try {
+      await suggestOnDevice(text);
+    } finally {
+      suggesting = false;
+    }
+    return;
+  }
 
   allSteps = starterStepsFor(chosenKind, cleanPastedText(text));
   stepsHeading.textContent = STARTER_STEPS_HEADING;
@@ -259,7 +272,7 @@ const aiBox = document.getElementById("ai-box");
 // The top line must stay true: the text leaves this device only when the AI tick box is on.
 const pasteHint = document.getElementById("paste-hint");
 function refreshPasteHint() {
-  const base = aiHelperToUse()
+  const base = aiHelperToUse() // the AI on this device keeps the text here, so it uses the plain line
     ? "Paste the instructions or what you have to do. This stays on your device, except when you use the AI helper below."
     : "Paste the instructions or what you have to do. This stays on your device.";
   // Buttons later on (such as Give me an idea) can ask the AI too; each one says what it sends.
@@ -275,8 +288,15 @@ const aiPrivacy = document.getElementById("ai-privacy");
 const aiStatus = document.getElementById("ai-status");
 const aiChoiceRow = document.getElementById("ai-choice-row");
 const aiChoice = document.getElementById("ai-choice");
+// The menu lists the AI helpers and, when it is on, the AI on this device. Picking the device keeps the chosen helper
+// for Talk and the coaching moves; it only changes what Suggest some to start uses.
+const DEVICE_CHOICE = "device-ai";
 aiChoice.addEventListener("change", () => {
-  if (aiChoice.value !== "") {
+  if (aiChoice.value === DEVICE_CHOICE) {
+    saveDevicePicked(true);
+    refreshAiStatus();
+  } else if (aiChoice.value !== "") {
+    saveDevicePicked(false);
     setChosenHelper(aiChoice.value);
   }
 });
@@ -285,17 +305,28 @@ function refreshAiStatus() {
   const { services, chosenId } = getAiSettings();
   aiStatus.textContent = pasteStatus(services, chosenId);
   const usable = usableServices(services);
-  aiChoiceRow.hidden = usable.length === 0;
   const current = inUseHelper(services, chosenId);
+  const helperReady = current !== null && isReady(current);
+  const deviceReady = deviceEngine !== null && loadDeviceAi().on;
+  // The device is used when it is on and either picked in the menu or the only AI that is ready.
+  const onDevice = deviceReady && (loadDevicePicked() || !helperReady);
+  aiChoiceRow.hidden = usable.length === 0;
   const options = usable.map((item) => {
     const option = document.createElement("option");
     option.value = item.id;
     option.textContent = item.label;
-    option.selected = item.id === current?.id;
+    option.selected = !onDevice && item.id === current?.id;
     return option;
   });
+  if (deviceReady) {
+    const device = document.createElement("option");
+    device.value = DEVICE_CHOICE;
+    device.textContent = "AI on this device";
+    device.selected = onDevice;
+    options.push(device);
+  }
   // If the helper in use is not ready, the menu says so instead of naming a different one.
-  if (!current || !isReady(current)) {
+  if (!onDevice && (!current || !isReady(current))) {
     const none = document.createElement("option");
     none.value = "";
     none.textContent = "Choose one";
@@ -303,13 +334,56 @@ function refreshAiStatus() {
     options.unshift(none);
   }
   aiChoice.replaceChildren(...options);
-  const helperReady = current !== null && isReady(current);
-  aiBox.hidden = !helperReady;
+  aiBox.hidden = !helperReady && !onDevice;
+  aiBox.dataset.mode = onDevice ? "device" : helperReady ? "helper" : "";
   refreshPasteHint();
-  if (helperReady) {
+  if (onDevice) {
+    aiStatus.textContent = "Using: the AI on this device"; // not the "No AI is set up yet" line (design/on-device-ai.md)
+    aiUseLabel.textContent = "Use the AI on this device to suggest steps";
+    aiPrivacy.textContent = "It runs inside this browser. Your text stays on this device.";
+  } else if (helperReady) {
     aiUseLabel.textContent = `Use ${current.label} to suggest steps`;
     aiPrivacy.textContent = `If this is ticked, pressing Suggest some to start sends this text to the AI service ${where(current)} to suggest steps. Don't paste your name or anything private.`;
+    if (lastTimeSteps().length > 0) {
+      aiPrivacy.textContent += ` The steps you used last time for ${courseFor(loadCourses(), classInput.value).label} are sent too.`;
+    }
   }
+}
+
+// The AI on this device (design/on-device-ai.md): used when it is on, this device can run it, the tick box is on, and
+// either it is picked in the Which AI helper? menu or no AI helper is ready. Found once per page load.
+let deviceEngine = null;
+
+// Checks the device only once the student has turned the AI on, so no one else pays for the check.
+function refreshDeviceEngine() {
+  if (!loadDeviceAi().on || deviceEngine !== null) return;
+  detectEngine().then((engine) => {
+    deviceEngine = engine;
+    refreshAiStatus();
+  });
+}
+
+function deviceToUse() {
+  return aiBox.dataset.mode === "device" && aiUse.checked ? deviceEngine : null;
+}
+
+async function suggestOnDevice(text) {
+  const engine = deviceToUse();
+  showButton.disabled = true;
+  message.textContent = "Asking the AI on this device\u2026";
+  let result;
+  try {
+    result = await askDevice(engine, { text, kind: chosenKind, className: classInput.value, count: pickedCount() }, (percent) => {
+      message.textContent = `Getting the AI on this device ready\u2026 ${percent}%`;
+    });
+  } finally {
+    showButton.disabled = false;
+  }
+  if (currentScreenName() !== "home") {
+    message.textContent = ""; // the student left; show nothing
+    return;
+  }
+  showSuggestResult(result, text, "Suggested by the AI on this device. Change anything you like.");
 }
 
 // Suggest some to start asks the AI helper when one is ready and the tick box is on. A second press while a
@@ -319,7 +393,8 @@ let suggesting = false;
 function aiHelperToUse() {
   const { services, chosenId } = getAiSettings();
   const helper = inUseHelper(services, chosenId);
-  return helper && isReady(helper) && aiUse.checked ? helper : null;
+  // Not when the AI on this device is the one picked for suggestions.
+  return helper && isReady(helper) && aiUse.checked && aiBox.dataset.mode !== "device" ? helper : null;
 }
 
 async function suggestWithChosenService(text) {
@@ -344,7 +419,7 @@ async function suggestWithChosenService(text) {
   suggestAbort = abort;
   let result;
   try {
-    result = await askService(service, key, { text, kind: chosenKind, className: classInput.value, count: pickedCount() }, abort.signal);
+    result = await askService(service, key, { text, kind: chosenKind, className: classInput.value, count: pickedCount(), otherReady: hasOtherReady(services, service.id), aboutMe: loadAbout(), classSteps: lastTimeSteps() }, abort.signal);
   } finally {
     clearTimeout(slowNote);
     showButton.disabled = false;
@@ -357,6 +432,16 @@ async function suggestWithChosenService(text) {
     return;
   }
 
+  let fromLine = `Suggested by an AI: ${where(service)}. Change anything you like.`;
+  if (result.steps && result.effortRefused && !effortLineShown) {
+    effortLineShown = true;
+    fromLine += ` ${effortRefusedLine(service)}`;
+  }
+  showSuggestResult(result, text, fromLine);
+}
+
+// Shows what an AI suggested, or the starter steps with the reason when it gave none.
+function showSuggestResult(result, text, fromLine) {
   if (result.trustedAdult) {
     message.textContent = "If something serious is going on, please talk to an adult you trust.";
     return;
@@ -364,14 +449,13 @@ async function suggestWithChosenService(text) {
   const fromAi = Boolean(result.steps);
   if (fromAi) {
     allSteps = result.steps;
-    message.textContent = `Suggested by an AI: ${where(service)}. Change anything you like.`;
-    if (result.effortRefused && !effortLineShown) {
-      effortLineShown = true;
-      message.textContent += ` ${effortRefusedLine(service)}`;
-    }
+    message.textContent = fromLine;
   } else {
     allSteps = starterStepsFor(chosenKind, cleanPastedText(text));
-    message.textContent = `${result.error} Here are the starter steps instead.`;
+    setTextWithSaid(message, `${result.error} Here are the starter steps instead.`, result);
+    if (result.rejected) {
+      message.append(rejectedNode(result.rejected)); // information only: never offered as steps (rule 1)
+    }
   }
   stepsHeading.textContent = STARTER_STEPS_HEADING;
   ready.textContent = "";
@@ -409,7 +493,13 @@ function refreshCourseOffer() {
   }
 }
 
+// The steps kept for the class now typed, or none. Sent with the helper request (never the on-device AI).
+function lastTimeSteps() {
+  return courseFor(loadCourses(), classInput.value)?.steps ?? [];
+}
+
 classInput.addEventListener("input", refreshCourseOffer);
+classInput.addEventListener("input", refreshAiStatus);
 courseOfferUse.addEventListener("click", () => {
   if (offeredSteps === null) {
     return;
@@ -481,6 +571,7 @@ function refreshThoughts() {
 
 export function refreshHome() {
   effortLineShown = false;
+  clearRejected(message);
   const saved = loadWork();
   const live = saved.work && !allDone(saved.work) ? saved : null;
   const everythingDone = live === null && (justFinished || (saved.work !== null && allDone(saved.work)));
@@ -542,8 +633,13 @@ export function afterWorkClosed(finished = false) {
 
 // Settings: the AI helpers screens live in js/settings.js. The paste screen follows them.
 export function initHome() {
-  registerOnLeaveHome(() => suggestAbort?.abort());
+  registerOnLeaveHome(() => {
+    suggestAbort?.abort();
+    clearRejected(message);
+  });
   initSettings({ screen: document.getElementById("settings-screen"), showScreen, openButton: document.getElementById("open-settings") });
   onAiChange(refreshAiStatus);
   refreshAiStatus();
+  refreshDeviceEngine();
+  onAiChange(refreshDeviceEngine);
 }

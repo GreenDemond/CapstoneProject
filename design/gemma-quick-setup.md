@@ -47,13 +47,22 @@ A hand-typed Google address, and the Gemini quick setup, still start on `models/
 - Google's current data terms for Gemma and for the free tier.
 - No real Gemma or Gemini call was made in building this; every test uses a stand-in.
 
+## Update 2026-11-28 (parent's call, from the shared spec): Gemma first
+
+- **Order and defaults.** In Add an AI helper, **Google Gemma** is now listed before **Google Gemini**. Gemma (`models/gemma-4-26b-a4b-it`) is the model filled in for the Gemma quick setup **and for a hand-typed Google address**; Gemini (`models/gemini-flash-lite-latest`) is filled in only by the **Google Gemini** quick setup (smarter, fewer turns a day, per the parent). Both stay editable. In code: `GOOGLE_DEFAULT_MODEL` is Gemma, `GOOGLE_GEMINI_MODEL` is Gemini (`js/logic/ai-services.js`); `defaultModel` returns Gemini only when the provider is `google`.
+- **Minimal on a hand-typed address.** Already so: `defaultEffortFor` keys on the Google host, not on the quick setup (tested: a helper added by `addService` with only the address gets `minimal`).
+- **The note under the thinking menu** now depends on the model (`googleEffortHint`): a model id starting `gemini` (with or without `models/`) says "Gemini can't fully switch thinking off. Minimal is the lowest, and None is sent as Minimal."; a `gemma` model says "Minimal asks Gemma to keep thinking off. None is sent as Minimal."; any other model says "Minimal is the lowest setting Google offers, and None is sent as Minimal." Google's Gemma page says Minimal turns Gemma's thinking off, but that is documented for the native API only. **Unverified: whether the OpenAI-compatible endpoint handles `reasoning_effort` the same way for Gemma.** That is why the Gemma line says "asks".
+- Wording for the parent's okay: the two new hint lines above. The "Gemini says you've used the free quota" line is replaced under the out-of-turns work (`design/out-of-turns.md`).
+
+- **Parent's report (2026-11-28):** Gemma on Minimal works (model `models/gemma-4-26b-a4b-it` with the `models/` prefix, Google OpenAI-style address). No fallback count given yet. Defaults unchanged.
+
 ## Wording for the parent's okay
 
 - Choice name: "Google Gemma". Hint: "Google's open AI model. Same Google key."
 - Automatic helper name: "Gemma".
 - Thinking menu for Google helpers: "None (same as Minimal)", "Minimal (fastest)", "Low", "Medium", "High (slowest)".
-- Hint under it for Google helpers: "Gemini can't fully switch thinking off. Minimal is the lowest, and None is sent as Minimal." (It says Gemini for both Google models, as the parent worded the request.)
-- Reused: all Gemini key-step wording, "Use the same key as <name>", the 429 line "Gemini says you've used the free quota for now. Wait a bit and try again." (this still says Gemini for a Gemma helper; left alone to avoid a new claim, tell me if you want "Google says").
+- Hint under it for Google helpers: replaced on 2026-11-28, see "Update 2026-11-28" above (Gemini model: "can't fully switch thinking off"; Gemma model: "Minimal asks Gemma to keep thinking off.").
+- Reused: all Gemini key-step wording, "Use the same key as <name>", the 429 line (replaced 2026-11-28, see design/out-of-turns.md; it used to read "Gemini says you've used the free quota for now. Wait a bit and try again." and (this then says Gemini for a Gemma helper; left alone to avoid a new claim, tell me if you want "Google says").
 
 ## Data
 

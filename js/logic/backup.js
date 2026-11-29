@@ -6,11 +6,14 @@ import { normalizeProfile } from "./profile.js";
 import { normalizeWork } from "./work.js";
 import { normalizeParked, normalizeRecall } from "./work-extras.js";
 import { normalizeBlockAnswers } from "./block-length.js";
+import { normalizeIntake } from "./focus-intake.js";
 import { normalizeMoments, normalizeHelps } from "./looking-back.js";
+import { normalizeReflections } from "./reflection.js";
 import { normalizeChatSettings } from "./chat-settings.js";
 import { normalizeChats } from "./chat-store.js";
 import { normalizeCalendarItems, normalizeCounts, MAX_TITLE, MAX_NOTES, MAX_LINKS } from "./calendar.js";
 import { plural } from "./looking-back.js";
+import { normalizeAbout, MAX_HOW, MAX_EXAMPLE } from "./about-me.js";
 
 export const FILE_APP = "focus-app-copy";
 export const FILE_VERSION = 1;
@@ -22,7 +25,7 @@ export const MAX_LINK_LENGTH = 500;
 export const MAX_CHAT_TITLE = 100;
 const MAX_DATE_TEXT = 40;
 
-const DATA_NAMES = ["profile", "calendar", "work", "parked", "recall", "moments", "helps", "blocks", "chat", "tips"];
+const DATA_NAMES = ["profile", "calendar", "work", "parked", "recall", "moments", "helps", "blocks", "intake", "reflections", "chat", "about", "tips"];
 
 function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -44,7 +47,7 @@ export function backupFileName(nowIso) {
 }
 
 // Builds the object to save. `sections` holds what the app has now:
-// { profile, calendarItems, counts, work, workSavedOn, parked, recall, moments, helps, blocks, chatSettings, tipsHidden, chats }.
+// { profile, calendarItems, counts, work, workSavedOn, parked, recall, moments, helps, blocks, reflections, chatSettings, tipsHidden, chats }.
 // Chats go in only when includeChats is true. Nothing about AI helpers or keys is ever added.
 export function buildBackup(sections, { includeChats = false, nowIso = new Date().toISOString() } = {}) {
   const data = {};
@@ -55,12 +58,19 @@ export function buildBackup(sections, { includeChats = false, nowIso = new Date(
   if (sections.work) {
     data.work = { ...sections.work, ...(sections.workSavedOn ? { savedOn: sections.workSavedOn } : {}) };
   }
-  for (const name of ["parked", "recall", "moments", "helps", "blocks"]) {
+  for (const name of ["parked", "recall", "moments", "helps", "blocks", "reflections"]) {
     if ((sections[name] ?? []).length > 0) data[name] = sections[name];
   }
+  const intake = normalizeIntake(sections.intake);
+  if (intake) data.intake = intake;
   const chat = sections.chatSettings;
   if (chat && (Object.keys(chat.guides ?? {}).length > 0 || Object.keys(chat.lengths ?? {}).length > 0)) {
     data.chat = { guides: chat.guides ?? {}, lengths: chat.lengths ?? {} };
+  }
+  // The two boxes only: the switch is never put in a copy, so a loaded copy never starts sending text.
+  const about = sections.about ? normalizeAbout(sections.about) : null;
+  if (about && (about.how.trim() !== "" || about.example.trim() !== "")) {
+    data.about = { how: about.how.slice(0, MAX_HOW), example: about.example.slice(0, MAX_EXAMPLE) };
   }
   if (sections.tipsHidden === true) data.tips = { stepTipsHidden: true };
   const file = { app: FILE_APP, fileVersion: FILE_VERSION, savedOn: nowIso, data };
@@ -152,7 +162,7 @@ export function parseBackup(text, byteSize = null) {
     }
   }
 
-  const lists = { parked: normalizeParked, recall: normalizeRecall, moments: normalizeMoments, helps: normalizeHelps, blocks: normalizeBlockAnswers };
+  const lists = { parked: normalizeParked, recall: normalizeRecall, moments: normalizeMoments, helps: normalizeHelps, blocks: normalizeBlockAnswers, reflections: normalizeReflections };
   for (const [name, normalize] of Object.entries(lists)) {
     const raw = own(data, name);
     if (!present(raw)) continue;
@@ -161,11 +171,25 @@ export function parseBackup(text, byteSize = null) {
     sections[name] = clean.length > 0 ? clean : null;
   }
 
+  const intake = own(data, "intake");
+  if (present(intake)) {
+    if (!isPlainObject(intake)) return bad(DAMAGED);
+    sections.intake = normalizeIntake(intake);
+  }
+
   const chat = own(data, "chat");
   if (present(chat)) {
     if (!isPlainObject(chat)) return bad(DAMAGED);
     const clean = normalizeChatSettings({ guides: own(chat, "guides"), lengths: own(chat, "lengths") });
     sections.chat = Object.keys(clean.guides).length > 0 || Object.keys(clean.lengths).length > 0 ? clean : null;
+  }
+
+  const about = own(data, "about");
+  if (present(about)) {
+    if (!isPlainObject(about)) return bad(DAMAGED);
+    // Only the text comes in; the switch always arrives off.
+    const clean = normalizeAbout({ how: own(about, "how"), example: own(about, "example"), on: false });
+    sections.about = clean.how.trim() !== "" || clean.example.trim() !== "" ? clean : null;
   }
 
   const tips = own(data, "tips");
@@ -200,7 +224,10 @@ export function describeBackup(sections, chats) {
   if (sections.moments) lines.push(plural(sections.moments.length, "finished step kept as a count", "finished steps kept as a count"));
   if (sections.helps) lines.push(plural(sections.helps.length, "did-that-help mark", "did-that-help marks"));
   if (sections.blocks) lines.push(plural(sections.blocks.length, "answer about how long a step felt", "answers about how long a step felt"));
+  if (sections.intake) lines.push("My answers to How I like to work");
+  if (sections.reflections) lines.push(plural(sections.reflections.length, "answer about my week", "answers about my week"));
   if (sections.chat) lines.push("My chat guides");
+  if (sections.about) lines.push("My notes about how I work");
   if (chats !== undefined) lines.push(plural(chats.length, "saved chat", "saved chats"));
   if (lines.length === 0) lines.push("Nothing saved (it would clear what is saved here)");
   return lines;

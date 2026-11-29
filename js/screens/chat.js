@@ -2,11 +2,16 @@
 // A plain chat with the AI helper the student chose. Chats are saved on this device (up to 10).
 // Replies are shown whole, as text, never as HTML. The screen is built once; new messages are added to
 // the log and the status line is changed in place, so screen readers announce only what is new.
+import { rate } from "../learner.js";
+import { feedbackRow } from "../ui/feedback-row.js";
 import { KINDS } from "../logic/starter-steps.js";
-import { loadWork, loadChats, saveChats, deleteAllChats, loadChatSettings } from "../storage.js";
+import { loadWork, loadChats, saveChats, deleteAllChats, loadChatSettings, loadAbout } from "../storage.js";
 import { inUseHelper, isReady, talkHelperMenu, effortRefusedLine } from "../logic/ai-services.js";
 import { readKey } from "../keystore.js";
 import { askChat } from "../ai-direct.js";
+import { setTextWithSaid } from "../ui/service-said.js";
+import { hasOtherReady } from "../logic/service-failure.js";
+import { TALK_REPEAT_LINE } from "../logic/about-me.js";
 import { MAX_MESSAGE, OPENING_QUESTION, TRUSTED_ADULT_LINE } from "../logic/chat.js";
 import { HINTS_ONLY_LINE } from "../logic/answer-guard.js";
 import { TALKING_ABOUT_ASSIGNMENT, ASSIGNMENT_CLEAR_LABEL, ASSIGNMENT_SENT_LINE, normalizeAssignment } from "../logic/assignment.js";
@@ -17,6 +22,7 @@ import { guideFor, lengthFor } from "../logic/chat-settings.js";
 import { getAiSettings, openSettingsScreen, setChosenHelper } from "../settings.js";
 import { el, button } from "../ui/dom.js";
 import { showScreen } from "../ui/screens.js";
+import { addMic, stopVoice } from "../voice.js";
 import { where } from "../ui/helpers.js";
 
 const chatBody = document.getElementById("chat-body");
@@ -456,6 +462,7 @@ function buildChat() {
   const useHolder = el("div");
   chatBody.append(log, useHolder, input, actions, status);
   chatParts = { log, input, send, stop, status, carry, useHolder };
+  addMic(input);
 
   log.append(chatBubble("ai", OPENING_QUESTION));
   for (const item of chat.items) {
@@ -586,6 +593,7 @@ async function sendChat() {
   if (chatBusy || !chatParts) {
     return;
   }
+  stopVoice();
   const text = chatParts.input.value.trim();
   if (text === "") {
     return;
@@ -626,7 +634,7 @@ async function sendChat() {
 
   // Settings are read now, so a change made in Settings applies to the next message.
   const mine = loadChatSettings();
-  const result = await askChat(service, key, { kind: chat.kind, guide: guideFor(mine, chat.kind), length: lengthFor(mine, chat.kind), messages: sentMessages(chat.items), search, step: chat.step ?? "", about: aboutToSend() }, chatAbort.signal);
+  const result = await askChat(service, key, { kind: chat.kind, guide: guideFor(mine, chat.kind), length: lengthFor(mine, chat.kind), messages: sentMessages(chat.items), search, step: chat.step ?? "", about: aboutToSend(), aboutMe: loadAbout(), otherReady: hasOtherReady(getAiSettings().services, service.id) }, chatAbort.signal);
   clearTimeout(slowNote);
   if (run !== chatRun) {
     return; // Stop, New chat, or Back was pressed: ignore a late answer
@@ -638,6 +646,10 @@ async function sendChat() {
   if (result.error || result.empty) {
     // Nothing usable came back: take the message back out and return the words to the box.
     takeBackLastMessage();
+    if (result.error && chatParts) {
+      setTextWithSaid(chatParts.status, `${result.error} Your message is back in the box.`, result);
+      return;
+    }
     setChatStatus(
       result.error
         ? `${result.error} Your message is back in the box.`
@@ -645,6 +657,10 @@ async function sendChat() {
           ? "The AI ran out of room before answering. Try again, or pick a different AI in Settings. Your message is back in the box."
           : "The AI sent an empty reply. Try again. Your message is back in the box.",
     );
+  } else if (result.repeatedNote) {
+    // The reply repeated the student's own "About how I work" words (or said they struggle): it is not shown as written.
+    addChatBubble("note", TALK_REPEAT_LINE);
+    saveChatAndWarn();
   } else if (result.trustedAdult) {
     // The student's message stays on screen for this visit only: it is not saved, not used in the
     // title, and not sent again with later ones. The adult line is shown and saved.
@@ -658,6 +674,11 @@ async function sendChat() {
     addChatBubble("note", HINTS_ONLY_LINE, { flagged: true });
   } else {
     addChatBubble("ai", result.text);
+    // Under this live reply only: a reply in a reopened chat is not asked about again.
+    if (chatParts) {
+      chatParts.log.append(feedbackRow({ move: "chat", what: "the AI's reply", onRate: rate }));
+      chatParts.log.scrollTop = chatParts.log.scrollHeight;
+    }
     if (result.effortRefused && !effortLineShown) {
       effortLineShown = true;
       setChatStatus(effortRefusedLine(service));

@@ -48,17 +48,31 @@ const LONG_QUOTE = /["\u201c][^"\u201d]{25,}["\u201d]/;
 const COLON_SENTENCE = /:\s*\S.{40,}/;
 const LIST_LINE = /^(?:\d{1,2}[.)]|[-\u2022*])\s+(.+)$/;
 
+// Why a line is not a step, or null when it is one: "empty", "tooLong", "noVerb" or "finished". The order of the
+// checks is the order isProcessStep has always used.
+export function whyNotStep(step, limit = MAX_OFFERED_LENGTH) {
+  const text = typeof step === "string" ? step.trim() : "";
+  if (text === "") return "empty";
+  if (text.length > limit) return "tooLong";
+  const words = text.split(/\s+/);
+  if (words.length > MAX_WORDS) return "tooLong";
+  const first = words[0].toLowerCase().replace(/[^a-z\u00e0-\u00ff]/g, "");
+  if (!VERBS.has(first)) return "noVerb";
+  if (FINISHED_PHRASES.some((pattern) => pattern.test(text))) return "finished";
+  if (LONG_QUOTE.test(text) || COLON_SENTENCE.test(text)) return "finished";
+  return WORKED_RESULT.test(text) ? "finished" : null;
+}
+
 // True for a short line that starts with a doing word and holds no answer content.
 export function isProcessStep(step, limit = MAX_OFFERED_LENGTH) {
-  const text = typeof step === "string" ? step.trim() : "";
-  if (text === "" || text.length > limit) return false;
-  const words = text.split(/\s+/);
-  if (words.length > MAX_WORDS) return false;
-  const first = words[0].toLowerCase().replace(/[^a-z\u00e0-\u00ff]/g, "");
-  if (!VERBS.has(first)) return false;
-  if (FINISHED_PHRASES.some((pattern) => pattern.test(text))) return false;
-  if (LONG_QUOTE.test(text) || COLON_SENTENCE.test(text)) return false;
-  return !WORKED_RESULT.test(text);
+  return whyNotStep(step, limit) === null;
+}
+
+// True when a piece of text looks like finished work: a finished-work phrase, a long quotation or a worked result.
+// Used before text is dropped from a line, so answer content is never quietly kept or hidden.
+export function looksLikeAnswerContent(text) {
+  const line = typeof text === "string" ? text : "";
+  return FINISHED_PHRASES.some((pattern) => pattern.test(line)) || LONG_QUOTE.test(line) || WORKED_RESULT.test(line);
 }
 
 // The list lines of a reply, with the number or bullet and bold marks taken off, each cut to the limit.

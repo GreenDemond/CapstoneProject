@@ -10,11 +10,16 @@ import { normalizeHandledOn } from "./logic/return-visit.js";
 import { normalizeParked, normalizeRecall } from "./logic/work-extras.js";
 import { normalizeMoments, normalizeHelps } from "./logic/looking-back.js";
 import { normalizeBlockAnswers } from "./logic/block-length.js";
+import { normalizeIntake } from "./logic/focus-intake.js";
 import { normalizeReflections } from "./logic/reflection.js";
 import { normalizeCourses } from "./logic/courses.js";
 import { normalizeChatSettings } from "./logic/chat-settings.js";
 import { normalizeChats } from "./logic/chat-store.js";
+import { normalizeAbout } from "./logic/about-me.js";
 import { normalizeCalendarItems, normalizeCounts } from "./logic/calendar.js";
+import { normalizeDeviceAi } from "./logic/device-ai.js";
+import { normalizeVoice, voiceToSave } from "./logic/voice.js";
+import { normalizeLearner, recordToSave, emptyRecord } from "./logic/learner-record.js";
 
 export const STORAGE_KEY = "focusapp.v1";
 export const BACKUP_KEY = "focusapp.v1.backup";
@@ -227,6 +232,39 @@ export function saveStepTipsHidden(hidden, storage = defaultStorage()) {
   return saveSection("tips", hidden === true ? { stepTipsHidden: true } : null, storage);
 }
 
+// Whether the weekly look-back shows the student's goal ("Show my goal here", design/reflection-ai-reply.md). On unless it
+// was turned off: anything that is not exactly false loads as on. Only the off state is stored.
+export function loadShowGoal(storage = defaultStorage()) {
+  if (!storage) {
+    return true;
+  }
+  try {
+    return readSection(storage, "lookbackGoal")?.show !== false;
+  } catch {
+    return true;
+  }
+}
+
+export function saveShowGoal(show, storage = defaultStorage()) {
+  return saveSection("lookbackGoal", show === false ? { show: false } : null, storage);
+}
+
+// "Use my goal in the AI's reply" (the iPhone's sendGoalToAI): off unless exactly true was saved. Only on is stored.
+export function loadSendGoal(storage = defaultStorage()) {
+  if (!storage) {
+    return false;
+  }
+  try {
+    return readSection(storage, "lookbackGoalAi")?.send === true;
+  } catch {
+    return false;
+  }
+}
+
+export function saveSendGoal(send, storage = defaultStorage()) {
+  return saveSection("lookbackGoalAi", send === true ? { send: true } : null, storage);
+}
+
 // Whether the first-visit welcome note was hidden (design/tabs-w3.md). Anything that is not exactly true loads as not seen.
 export function loadWelcomeSeen(storage = defaultStorage()) {
   if (!storage) {
@@ -382,6 +420,24 @@ export function saveBlockAnswers(items, storage = defaultStorage()) {
   return saveSection("blocks", items.length === 0 ? null : items, storage);
 }
 
+// The four "How I like to work" picks (design/intake-saved.md). Loads as null ("no answers") when nothing
+// usable is saved. Null removes the section.
+export function loadIntake(storage = defaultStorage()) {
+  if (!storage) {
+    return null;
+  }
+  try {
+    return normalizeIntake(readSection(storage, "intake"));
+  } catch {
+    return null;
+  }
+}
+
+export function saveIntake(answers, storage = defaultStorage()) {
+  const clean = normalizeIntake(answers);
+  return saveSection("intake", clean, storage);
+}
+
 // The student's own answers to the two weekly questions (design/coach-weekly-reflection.md). An empty list
 // removes the section.
 export function loadReflections(storage = defaultStorage()) {
@@ -416,11 +472,29 @@ export function saveCourses(items, storage = defaultStorage()) {
   return saveSection("courses", items.length === 0 ? null : items, storage);
 }
 
+// The learner record (design/memory-0-record.md): short lines about how this student works, in their own section.
+// Damaged or old data loads as an empty record; a bad line is left out and the rest still load.
+export function loadLearner(storage = defaultStorage()) {
+  if (!storage) {
+    return emptyRecord();
+  }
+  try {
+    return normalizeLearner(readSection(storage, "learner"));
+  } catch {
+    return emptyRecord();
+  }
+}
+
+// An empty record removes the section. Returns true only if the browser confirmed the save.
+export function saveLearner(record, storage = defaultStorage()) {
+  return saveSection("learner", recordToSave(record), storage);
+}
+
 // Delete everything the app remembers apart from the profile (the profile screen holds that):
 // parked thoughts, recall answers, did-that-help marks and the finished-step counts.
 // Returns true only if every section was confirmed gone.
 export function deleteRemembered(storage = defaultStorage()) {
-  const results = [saveParked([], storage), saveRecall([], storage), saveHelps([], storage), saveMoments([], storage), saveBlockAnswers([], storage), saveCourses([], storage), saveReflections([], storage)];
+  const results = [saveParked([], storage), saveRecall([], storage), saveHelps([], storage), saveMoments([], storage), saveBlockAnswers([], storage), saveCourses([], storage), saveReflections([], storage), saveIntake(null, storage), saveLearner(emptyRecord(), storage)];
   return results.every(Boolean);
 }
 
@@ -438,6 +512,75 @@ export function loadChatSettings(storage = defaultStorage()) {
 
 export function saveChatSettings(settings, storage = defaultStorage()) {
   return saveSection("chat", { guides: settings.guides, lengths: settings.lengths }, storage);
+}
+
+// "About how I work": two boxes and a switch, in their own section. Old or damaged data loads empty and off.
+export function loadAbout(storage = defaultStorage()) {
+  if (!storage) {
+    return normalizeAbout(null);
+  }
+  try {
+    return normalizeAbout(readSection(storage, "about") ?? null);
+  } catch {
+    return normalizeAbout(null);
+  }
+}
+
+// Returns true only if the browser confirmed the save. Text is cut to its limits.
+export function saveAbout(about, storage = defaultStorage()) {
+  return saveSection("about", normalizeAbout(about), storage);
+}
+
+// AI on this device (design/on-device-ai.md): only whether the student turned it on. Anything else loads as off.
+export function loadDeviceAi(storage = defaultStorage()) {
+  if (!storage) {
+    return normalizeDeviceAi(null);
+  }
+  try {
+    return normalizeDeviceAi(readSection(storage, "deviceAi") ?? null);
+  } catch {
+    return normalizeDeviceAi(null);
+  }
+}
+
+// Off removes the section. Returns true only if the browser confirmed the save.
+export function saveDeviceAi(on, storage = defaultStorage()) {
+  return saveSection("deviceAi", on === true ? { on: true } : null, storage);
+}
+
+// Whether Suggest some to start uses the AI on this device rather than an AI helper (design/on-device-ai.md, "Alongside
+// AI helpers"). Only true is stored; anything else loads as false. It has no effect unless the AI on this device is on.
+export function loadDevicePicked(storage = defaultStorage()) {
+  if (!storage) {
+    return false;
+  }
+  try {
+    return readSection(storage, "deviceAiPick")?.use === true;
+  } catch {
+    return false;
+  }
+}
+
+export function saveDevicePicked(picked, storage = defaultStorage()) {
+  return saveSection("deviceAiPick", picked === true ? { use: true } : null, storage);
+}
+
+// Voice (design/voice.md): the Read aloud and Talk switches, the voice, the speed, and whether the privacy line was shown.
+// Never audio and never the words. All off when nothing is saved. Not part of a saved copy: it belongs to this browser.
+export function loadVoice(storage = defaultStorage()) {
+  if (!storage) {
+    return normalizeVoice(null);
+  }
+  try {
+    return normalizeVoice(readSection(storage, "voice") ?? null);
+  } catch {
+    return normalizeVoice(null);
+  }
+}
+
+// All defaults removes the section. Returns true only if the browser confirmed the save.
+export function saveVoice(voice, storage = defaultStorage()) {
+  return saveSection("voice", voiceToSave(voice), storage);
 }
 
 // Saved chats live in their own key, so a full chat store can never stop the steps, profile,
@@ -490,7 +633,10 @@ export function loadForBackup(storage = defaultStorage()) {
     moments: loadMoments(storage),
     helps: loadHelps(storage),
     blocks: loadBlockAnswers(storage),
+    intake: loadIntake(storage),
+    reflections: loadReflections(storage),
     chatSettings: loadChatSettings(storage),
+    about: loadAbout(storage),
     tipsHidden: loadStepTipsHidden(storage),
     chats: loadChats(storage),
   };

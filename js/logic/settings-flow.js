@@ -1,5 +1,6 @@
 // The rules behind the AI helpers screens (design/settings-ux.md v2). No screen or network code here.
-import { chatAddress, isReady, OPENROUTER_DEFAULT_MODEL, GOOGLE_DEFAULT_MODEL, GOOGLE_GEMMA_DEFAULT_MODEL, GOOGLE_HOST, hostOf, nameTaken, MAX_LABEL, NAME_TAKEN } from "./ai-services.js";
+import { kindForStatus, BUSY_LINE, PROBLEM_LINE, COULDNT_ANSWER_LINE } from "./service-failure.js";
+import { chatAddress, isReady, OPENROUTER_DEFAULT_MODEL, GOOGLE_DEFAULT_MODEL, GOOGLE_GEMINI_MODEL, GOOGLE_HOST, hostOf, nameTaken, MAX_LABEL, NAME_TAKEN } from "./ai-services.js";
 
 export const OPENROUTER_BASE = "https://openrouter.ai/api/v1";
 export const GOOGLE_BASE = "https://generativelanguage.googleapis.com/v1beta/openai";
@@ -27,8 +28,19 @@ export const GEMINI_LINK_HINT = "Opens Google's site in a new tab.";
 export const GEMINI_RENAMED = "Buttons may be named differently.";
 export const GEMINI_BLOCKED = "If Google says no, that's okay. The built-in steps work the same.";
 export const GEMINI_PRIVACY = "What you type goes to Google. Don't type your name or private things. Check Google's terms.";
-export const GOOGLE_EFFORT_HINT = "Gemini can't fully switch thinking off. Minimal is the lowest, and None is sent as Minimal.";
-export const GOOGLE_BUSY = "Gemini says you've used the free quota for now. Wait a bit and try again.";
+// The note under "How hard should the AI think?" for a Google helper. Only a Gemini model gets the
+// "can't switch thinking off" words; Google's Gemma page says Minimal turns Gemma's thinking off, but that is
+// documented for the native API only, so the Gemma line says only what Minimal asks for.
+export function googleEffortHint(model) {
+  const name = typeof model === "string" ? model.toLowerCase().replace(/^models\//, "") : "";
+  if (name.startsWith("gemini")) {
+    return "Gemini can't fully switch thinking off. Minimal is the lowest, and None is sent as Minimal.";
+  }
+  if (name.startsWith("gemma")) {
+    return "Minimal asks Gemma to keep thinking off. None is sent as Minimal.";
+  }
+  return "Minimal is the lowest setting Google offers, and None is sent as Minimal.";
+}
 
 export function isGoogle(chatUrl) {
   return hostOf(chatUrl) === GOOGLE_HOST;
@@ -125,8 +137,8 @@ export function orderModels(ids, preselected) {
   return preselected ? [preselected, ...rest] : rest;
 }
 
-// provider is the quick setup the student chose ("gemma" starts on the Gemma model; a hand-typed Google address, and
-// the Gemini quick setup, start on the Gemini one).
+// provider is the quick setup the student chose ("google" is the Gemini quick setup and starts on the Gemini model;
+// the Gemma quick setup and a hand-typed Google address start on the Gemma one).
 export function defaultModel(chatUrl, ids, current, provider = "") {
   if (current) {
     return current;
@@ -135,7 +147,7 @@ export function defaultModel(chatUrl, ids, current, provider = "") {
     return OPENROUTER_DEFAULT_MODEL;
   }
   if (hostOf(chatUrl) === GOOGLE_HOST) {
-    return provider === "gemma" ? GOOGLE_GEMMA_DEFAULT_MODEL : GOOGLE_DEFAULT_MODEL;
+    return provider === "google" ? GOOGLE_GEMINI_MODEL : GOOGLE_DEFAULT_MODEL;
   }
   return ids.length === 1 ? ids[0] : "";
 }
@@ -171,20 +183,9 @@ export function stepToFix(kind) {
   return "service";
 }
 
-export function failureKindForStatus(status) {
-  if (status === 401 || status === 403) {
-    return "key";
-  }
-  if (status === 400 || status === 404) {
-    return "notFound";
-  }
-  if (status === 402) {
-    return "credit";
-  }
-  if (status === 429 || status >= 500) {
-    return "busy";
-  }
-  return "network";
+// chatUrl matters only for 402: OpenRouter's means credit, any other host's says nothing about credit.
+export function failureKindForStatus(status, chatUrl = "") {
+  return kindForStatus(status, chatUrl);
 }
 
 const MESSAGES = {
@@ -195,7 +196,9 @@ const MESSAGES = {
   key: "That key didn't work. Check you copied all of it. A grown-up can help you get a new one.",
   notFound: "Something doesn't match. Let's check the address and the AI together.",
   credit: "This key is out of credit. Whoever manages the account can add more.",
-  busy: "This AI is busy right now. Try again in a minute.",
+  busy: BUSY_LINE,
+  problem: PROBLEM_LINE,
+  unanswered: COULDNT_ANSWER_LINE,
   network: "Couldn't reach it. Check your internet. If it still fails, ask a grown-up.",
   listFailed: "Couldn't load the list. You can type the AI's name below.",
   emptyReply: "It replied, but the reply was empty. Try a different AI.",
@@ -208,9 +211,8 @@ const MESSAGES = {
   listSaveFailed: "Couldn't save on this device, so nothing was saved.",
 };
 
-export function setupMessage(kind, chatUrl = null) {
-  if (kind === "busy" && chatUrl && isGoogle(chatUrl)) {
-    return GOOGLE_BUSY;
-  }
+// chatUrl and otherReady are kept so callers need not change; no line depends on them any more.
+// eslint-disable-next-line no-unused-vars
+export function setupMessage(kind, _chatUrl = null, _otherReady = false) {
   return MESSAGES[kind] ?? MESSAGES.network;
 }

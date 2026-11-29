@@ -3,6 +3,7 @@
 import { normalizeClassLabel, classLine } from "../logic/class-label.js";
 import { createWork, currentIndex, doneCount, allDone, applyChoice, driftStart, hintAt, ringFraction, formatTime, secondsUntil, STUCK_HINTS } from "../logic/work.js";
 import { asksRecall, addParked, addRecall, removeItem, showAskPerson, buildQuestion, hasOwnWords, MAX_PARKED_LENGTH, MAX_RECALL_LENGTH, MAX_ASK_LENGTH } from "../logic/work-extras.js";
+import { startingMinutes } from "../logic/focus-intake.js";
 import {
   LENGTHS, BLOCK_QUESTION, BLOCK_LABELS, BLOCK_SKIP, BLOCK_NOTED, BLOCK_SAVE_FAILED, learnedLine, offeredAnswers, addBlockAnswer, suggestedLength, shouldAsk,
   MAX_DONE_WHEN_LENGTH, DONE_WHEN_LABEL, DONE_WHEN_ADD, DONE_WHEN_CHANGE, DONE_WHEN_PROMPT, DONE_WHEN_SAVE, DONE_WHEN_CLEAR, setDoneWhen,
@@ -10,8 +11,9 @@ import {
 import { listLabel } from "../logic/home.js";
 import { addMoment, addHelp } from "../logic/looking-back.js";
 import { normalizeAssignment } from "../logic/assignment.js";
-import { saveWork, loadBlockAnswers, saveBlockAnswers, loadParked, saveParked, loadRecall, saveRecall, loadMoments, saveMoments, loadHelps, saveHelps, loadCourses, saveCourses } from "../storage.js";
+import { saveWork, loadBlockAnswers, saveBlockAnswers, loadIntake, loadParked, saveParked, loadRecall, saveRecall, loadMoments, saveMoments, loadHelps, saveHelps, loadCourses, saveCourses, loadLearner } from "../storage.js";
 import { recordCourse } from "../logic/courses.js";
+import { selectLines, withRecordLines, RECORD_SENT_HINT } from "../logic/learner-selector.js";
 import { confetti } from "../confetti.js";
 import { el, button, announce } from "../ui/dom.js";
 import { showScreen, setStepsPreviewOpen } from "../ui/screens.js";
@@ -20,8 +22,12 @@ import { openLookup } from "./lookup.js";
 import { coachHelper, runCoachMove } from "../coach-ai.js";
 import { canAskQuestion, stuckFacts, fallbackLine, followUpFor, FOLLOW_UP_THINKING, FOLLOW_UP_DONE, canTidy, tidyFacts, tidyUnchangedLine, TIDY_BUTTON, TIDY_THINKING, TIDY_USE, TIDY_USING, TIDY_OFFER } from "../logic/coach-move.js";
 import { TRUSTED_ADULT_LINE } from "../logic/chat.js";
+import { rate, stuckFixedFirst } from "../learner.js";
+import { feedbackRow } from "../ui/feedback-row.js";
+import { TOLD_TITLE } from "../logic/learner-selector.js";
 import { openChatAboutStep, chatReady } from "./chat.js";
 import { TALK_ABOUT_BUTTON } from "../logic/chat-steps.js";
+import { addMic, readButton, stopVoice } from "../voice.js";
 
 let onClose = () => {}; // set by initWork: runs after the work screen closes
 let getAssignmentText = () => ""; // set by initWork: the pasted assignment text, kept with the steps for Talk
@@ -44,6 +50,10 @@ let coachAsks = 0;
 let coachBusy = false;
 let coachLine = ""; // the question, the fixed line, or the trusted-adult line on screen
 let coachFixed = false; // the fixed line is on screen
+let coachAi = false; // the line on screen is the AI's question (so it can be rated)
+let coachRated = false; // that line was rated
+let coachHeld = false; // the fixed question is shown first and no AI call was made (the student rated the AI's questions low)
+let coachTold = []; // the record lines sent with the question on screen, for "What the AI was told"
 let coachAbort = null;
 let coachRun = 0;
 // The follow-up question after Shorter or Longer (design/coach-setting-follow-up.md). Memory only.
@@ -209,9 +219,10 @@ export function openWorkScreen(texts, existing = null) {
   pendingLength = null;
   doneWhenOpen = false;
   doneWhenText = "";
-  const learned = suggestedLength(blockAnswers, Date.now());
-  if (learned !== null) {
-    timerMinutes = learned;
+  // The starting countdown: what the "about right?" answers point to, else the "How I like to work" pick.
+  const starting = startingMinutes(blockAnswers, loadIntake(), Date.now());
+  if (starting !== null) {
+    timerMinutes = starting;
   }
   workListOpen = false;
   mode = "steps";
@@ -355,22 +366,43 @@ function resetCoach() {
   coachBusy = false;
   coachLine = "";
   coachFixed = false;
+  coachAi = false;
+  coachRated = false;
+  coachHeld = false;
+  coachTold = [];
 }
 
-async function askCoachQuestion(step) {
+async function askCoachQuestion(step, force = false) {
   const hint = hintsShown;
   if (!canAskQuestion({ hintsShown: Math.min(hint + 1, STUCK_HINTS.length), asks: coachAsks, busy: coachBusy, fallbackShown: coachFixed })) {
     return;
   }
+  // Mostly "Meh" or "Not this" lately: the fixed question first, and no AI call until "See the AI's question".
+  if (!force && coachHelper() && stuckFixedFirst()) {
+    coachHeld = true;
+    coachLine = fallbackLine("stuckQuestion");
+    coachAi = false;
+    coachRated = false;
+    coachTold = [];
+    renderWork();
+    workBody.querySelector("#coach-status")?.focus();
+    return;
+  }
+  coachHeld = false;
   coachBusy = true;
   coachAsks += 1;
+  coachAi = false;
+  coachRated = false;
   const run = coachRun;
   const abort = new AbortController();
   coachAbort = abort;
   renderWork();
   workBody.querySelector("#coach-status")?.focus();
   const showTried = showAskPerson(Math.min(hintsShown + 1, STUCK_HINTS.length), STUCK_HINTS.length);
-  const { facts, source } = stuckFacts({ kind: work.kind ?? getChosenKind(), step: step.text, tried: showTried ? askTried : "" });
+  const base = stuckFacts({ kind: work.kind ?? getChosenKind(), step: step.text, tried: showTried ? askTried : "" });
+  const withLines = withRecordLines(base, recordLinesForStuck());
+  const { facts, source } = withLines;
+  coachTold = coachHelper() ? withLines.told : [];
   const result = coachHelper() ? await runCoachMove({ moveKey: "stuckQuestion", facts, source }, abort.signal) : { fallback: true };
   if (run !== coachRun || result.aborted) {
     return;
@@ -379,6 +411,7 @@ async function askCoachQuestion(step) {
   coachAbort = null;
   if (result.line) {
     coachLine = result.line;
+    coachAi = true;
   } else if (result.trustedAdult) {
     coachLine = TRUSTED_ADULT_LINE;
   } else if (result.fallback) {
@@ -391,22 +424,42 @@ async function askCoachQuestion(step) {
   }
 }
 
+const SEE_AI_QUESTION = "See the AI's question";
+
+// The few record lines the Stuck question may see: this class's kept steps and the student's own stuck or starting
+// patterns (design/memory-1-selector.md). Empty for most students, and then nothing extra is sent.
+function recordLinesForStuck() {
+  return selectLines({ moveKey: "stuckQuestion", course: work?.classLabel ?? "" }, loadLearner(), loadCourses());
+}
+
 // The question card on the Stuck view: the button, what is sent, and the line.
 function coachSection(step) {
   const wrap = el("div", undefined, { class: "ask" });
   const showTried = showAskPerson(Math.min(hintsShown + 1, STUCK_HINTS.length), STUCK_HINTS.length);
   const helper = coachHelper();
   if (canAskQuestion({ hintsShown: Math.min(hintsShown + 1, STUCK_HINTS.length), asks: coachAsks, busy: coachBusy, fallbackShown: coachFixed })) {
-    const ask = button("Ask me a question", () => askCoachQuestion(step));
-    ask.id = "coach-ask";
+    const ask = coachHeld ? button(SEE_AI_QUESTION, () => askCoachQuestion(step, true)) : button("Ask me a question", () => askCoachQuestion(step));
+    ask.id = coachHeld ? "coach-see-ai" : "coach-ask";
     wrap.append(ask);
     if (helper) {
-      wrap.append(el("p", showTried ? `This step, and what you wrote under I tried, are sent to ${helper.label}.` : `This step is sent to ${helper.label}.`, { class: "hint" }));
+      const sent = showTried ? `This step, and what you wrote under I tried, are sent to ${helper.label}.` : `This step is sent to ${helper.label}.`;
+      wrap.append(el("p", recordLinesForStuck().length > 0 ? `${sent} ${RECORD_SENT_HINT}` : sent, { class: "hint" }));
     }
   }
   const status = el("p", coachBusy ? "Thinking of a question..." : coachLine, { class: "gentle", id: "coach-status", tabindex: "-1", role: "status" });
   if (coachBusy || coachLine !== "") {
     wrap.append(status);
+  }
+  if (coachAi && !coachBusy) {
+    wrap.append(feedbackRow({ move: "stuckQuestion", what: "the AI's question", rated: coachRated, onRate: (rating, move) => { coachRated = true; rate(rating, move); } }));
+  }
+  if (coachTold.length > 0 && !coachBusy && coachLine !== "") {
+    const told = el("details", undefined, { class: "ai-told", id: "coach-told" });
+    told.append(el("summary", TOLD_TITLE));
+    const list = el("ul");
+    for (const text of coachTold) list.append(el("li", text));
+    told.append(list);
+    wrap.append(told);
   }
   if (coachFixed && !helper) {
     wrap.append(el("p", "No AI helper is set up, so here is a fixed question.", { class: "hint" }));
@@ -582,6 +635,7 @@ function renderRecall() {
   box.value = recallText;
   box.addEventListener("input", () => { recallText = box.value; });
   workBody.append(box);
+  addMic(box);
   if (recallNote) {
     workBody.append(el("p", recallNote, { class: "gentle", role: "status" }));
   }
@@ -628,6 +682,7 @@ function parkSection() {
     }
   });
   panel.append(input, button("Save thought", save));
+  addMic(input);
   if (parkNote) {
     panel.append(el("p", parkNote, { class: "hint", role: "status" }));
   }
@@ -675,6 +730,7 @@ function askSection(step) {
       fillTidy(tidyHolder);
     });
     wrap.append(box);
+    if (id !== "ask-on") addMic(box);
   }
   const tidyHolder = el("div", undefined, { class: "tidy" });
   fillTidy(tidyHolder);
@@ -798,6 +854,7 @@ function doneWhenSection(step) {
 // focusStep is true when the screen opens or the student's tap replaced the step view.
 // Other redraws (timer, countdown controls, step list) keep focus on the same button.
 function renderWork(focusStep = true) {
+  stopVoice(); // the voice and the microphone stop whenever the screen is drawn again (design/voice.md)
   const active = document.activeElement;
   const keepId = !focusStep && workBody.contains(active) ? active.id : "";
   const keepLabel = !focusStep && workBody.contains(active) && active.tagName === "BUTTON" ? active.textContent : null;
@@ -826,6 +883,8 @@ function renderWork(focusStep = true) {
   workBody.append(bar);
   const stepText = el("p", step.text, { class: "current-step", tabindex: "-1" });
   workBody.append(stepText);
+  const readThis = readButton(() => step.text);
+  if (readThis) workBody.append(readThis);
   if (step.doneWhen && !(mode === "steps" && doneWhenOpen)) {
     workBody.append(el("p", `${DONE_WHEN_LABEL} ${step.doneWhen}`, { class: "hint done-when" }));
   }

@@ -3,6 +3,7 @@
 import { cpSync, rmSync, mkdirSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { copyVendor } from "./copy-vendor.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FILES = ["index.html", "manifest.webmanifest"]; // copied when present
@@ -31,6 +32,7 @@ function relativeRefs(file) {
 export function buildSite(outDir = path.join(ROOT, "site")) {
   const out = path.resolve(outDir);
   if (out === ROOT || ROOT.startsWith(out + path.sep)) throw new Error(`Refusing to use ${out} as the output folder.`);
+  copyVendor(); // js/vendor/ is made from node_modules, never committed (design/on-device-ai.md)
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   for (const f of FILES) if (existsSync(path.join(ROOT, f))) cpSync(path.join(ROOT, f), path.join(out, f));
@@ -38,7 +40,8 @@ export function buildSite(outDir = path.join(ROOT, "site")) {
   if (!existsSync(path.join(out, "index.html"))) throw new Error("index.html is missing.");
 
   const problems = [];
-  for (const file of walk(out).filter((f) => /\.(js|html)$/.test(f))) {
+  const vendor = path.join(out, "js", "vendor") + path.sep; // minified third-party code: its strings are not our references
+  for (const file of walk(out).filter((f) => /\.(js|html)$/.test(f) && !f.startsWith(vendor))) {
     for (const ref of relativeRefs(file)) {
       const target = path.resolve(path.dirname(file), ref.split(/[?#]/)[0]);
       const inside = target.startsWith(out + path.sep);

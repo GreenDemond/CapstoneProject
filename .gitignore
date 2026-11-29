@@ -20,3 +20,10 @@ web-app/
 
 # macOS
 .DS_Store
+lab-test.tar.gz
+
+# Copied from node_modules by scripts/copy-vendor.mjs (design/on-device-ai.md)
+js/vendor/
+
+# Prompt eval results (replies only, never a key): scripts/prompt-eval.mjs
+eval-results/

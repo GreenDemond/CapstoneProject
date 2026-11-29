@@ -18,7 +18,7 @@ test("typing Google's base address checks and chats at the expanded address with
   expect(await page.content()).not.toContain(KEY);
 });
 
-test("Google's pull-down starts on models/gemini-flash-lite-latest and that exact name is sent", async ({ page }) => {
+test("Google's pull-down starts on models/gemma-4-26b-a4b-it (changed 2026-11-28: Gemma first) and that exact name is sent", async ({ page }) => {
   const seen = await standIn(page, GOOGLE);
   await openSettings(page);
   await page.getByRole("button", { name: "Add an AI helper" }).click();
@@ -27,8 +27,8 @@ test("Google's pull-down starts on models/gemini-flash-lite-latest and that exac
   await nextButton(page).click();
   await page.getByLabel("Your key").fill(KEY);
   await nextButton(page).click();
-  await expect(page.getByLabel("Pick an AI")).toHaveValue("models/gemini-flash-lite-latest");
+  await expect(page.getByLabel("Pick an AI")).toHaveValue("models/gemma-4-26b-a4b-it");
   await nextButton(page).click();
   await expect(page.getByRole("button", { name: "Done" })).toBeVisible({ timeout: 15000 });
-  expect(JSON.parse(seen.chat.at(-1).body).model).toBe("models/gemini-flash-lite-latest");
+  expect(JSON.parse(seen.chat.at(-1).body).model).toBe("models/gemma-4-26b-a4b-it");
 });

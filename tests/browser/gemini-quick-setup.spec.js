@@ -66,14 +66,14 @@ test("Gemini: a wrong key gets the plain key message", async ({ page }) => {
   await expect(page.locator(".helper-card")).toHaveCount(0);
 });
 
-test("Gemini: used-up quota shows the Google line", async ({ page }) => {
+test("Gemini: a 429 shows the busy line (changed 2026-11-28: no quota claim)", async ({ page }) => {
   await standIn(page, { ...GOOGLE, chatStatus: 429, chatBody: { error: "quota" } });
   await openSettings(page);
   await chooseGemini(page);
   await page.getByLabel("Your key").fill(KEY);
   await nextButton(page).click();
   await nextButton(page).click();
-  await expect(page.getByText("Gemini says you've used the free quota for now. Wait a bit and try again.")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText("This AI is busy or out of turns for now. Wait a minute and try again. If it keeps happening, try your other service or come back tomorrow.")).toBeVisible({ timeout: 15000 });
 });
 
 test("Gemini: keyboard only, all the way to Done", async ({ page }) => {

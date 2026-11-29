@@ -10,7 +10,9 @@ import { initMe } from "./screens/me.js";
 import { initChat } from "./screens/chat.js";
 import { initLookup } from "./screens/lookup.js";
 import { initTabs } from "./screens/tabs.js";
+import { addMic } from "./voice.js";
 
+addMic(document.getElementById("assignment-text"));
 initWork({ onClose: afterWorkClosed, getChosenKind, getClassLabel, getAssignmentText });
 initIntake();
 initProfile();

@@ -95,7 +95,7 @@ test("a 402 with search on shows the credit line and gives the words back", asyn
 test("a 402 with search off keeps the usual line", async ({ page }) => {
   await openChat(page, { chatStatus: 402, chatBody: { error: "credit" } });
   await say(page, "hello");
-  await expect(page.locator("#chat-status")).toContainText("busy or out of credit");
+  await expect(page.locator("#chat-status")).toContainText("The service is out of credit right now.");
 });
 
 test("New chat unticks the box", async ({ page }) => {

@@ -2,9 +2,10 @@
 // the six kinds), one screen per row to read and change the guide and reply length, and a short
 // question-by-question helper that drafts a guide. Text is shown with textContent only.
 // Nothing is saved until Save, and "saved" is shown only when the browser confirmed it.
-import { loadChatSettings, saveChatSettings } from "./storage.js";
+import { loadChatSettings, saveChatSettings, loadAbout, saveAbout } from "./storage.js";
 import { announce } from "./ui/dom.js";
 import { LENGTHS, MAX_GUIDE } from "./logic/chat.js";
+import { MAX_HOW, MAX_EXAMPLE } from "./logic/about-me.js";
 import {
   IDS, ALL, labelFor, rowState, guideFor, lengthFor, setFor, clearFor, SETUP_QUESTIONS, guideFromAnswers,
 } from "./logic/chat-settings.js";
@@ -26,6 +27,10 @@ function button(text, onClick, { primary = false, label = null, id = null } = {}
 }
 
 const RULES_LINE = "The app always adds its own rules: hints, not answers. Your guide is meant to change how the AI talks, not those rules. An AI can still get it wrong. If it gives you a finished answer, don't copy it.";
+
+const ABOUT_NOTE = "Only you write this. It stays in this browser. When you chat or ask for steps with an AI service you added, it is sent to that service with your messages.";
+const HOW_HINT = "Where you get stuck and where you do well. For example: I start fine but lose track in the middle. I do better when the first step is tiny.";
+const EXAMPLE_HINT = "A time something worked or didn't, in your own words.";
 
 let root = null;
 let leave = null;
@@ -60,6 +65,7 @@ function showList(message = "", focusId = null) {
     el("p", { class: "hint", text: "This guide shapes how the AI talks with you in Talk it through. Each kind of work can have its own. A kind without one uses All kinds, then the built-in guide." }),
     el("p", { class: "hint", text: RULES_LINE }),
     rows,
+    aboutSection(),
     live,
   );
   announce(live, message);
@@ -187,4 +193,58 @@ function showSetup(id, index, answers, current) {
     el("p", {}, button("Cancel", () => showEdit(id, current), { id: "guide-help-cancel" })),
   );
   heading.focus();
+}
+
+// "About how I work" (design/about-how-i-work.md): two boxes, a switch that is off until the student turns it on,
+// and Clear. It saves as the student types; the quiet line confirms only when the browser confirmed it.
+function aboutSection() {
+  let about = loadAbout();
+  const live = el("p", { class: "setup-message", role: "status", "aria-live": "polite", id: "about-status" });
+  const persist = (next, confirm = false) => {
+    about = next;
+    if (!saveAbout(about)) {
+      live.textContent = "Couldn't save here. Your changes are still on this screen.";
+    } else if (confirm) {
+      live.textContent = "Saved on this device.";
+    }
+  };
+  const field = (id, label, hint, limit, value, key) => {
+    const box = el("textarea", { id, rows: "4", maxlength: String(limit), "aria-describedby": `${id}-hint ${id}-count` });
+    box.value = value;
+    const count = el("p", { class: "hint", id: `${id}-count`, text: `${value.length} of ${limit} characters` });
+    box.addEventListener("input", () => {
+      count.textContent = `${box.value.length} of ${limit} characters`;
+      persist({ ...about, [key]: box.value });
+    });
+    box.addEventListener("change", () => persist({ ...about, [key]: box.value }, true));
+    return { box, nodes: [el("label", { for: id, text: label }), el("p", { class: "hint", id: `${id}-hint`, text: hint }), box, count] };
+  };
+  const how = field("about-how", "How I work", HOW_HINT, MAX_HOW, about.how, "how");
+  const example = field("about-example", "An example or two", EXAMPLE_HINT, MAX_EXAMPLE, about.example, "example");
+  const on = el("input", { type: "checkbox", id: "about-on" });
+  on.checked = about.on;
+  on.addEventListener("change", () => persist({ ...about, on: on.checked }, true));
+  const clear = button(
+    "Clear",
+    () => {
+      // Empties both boxes; the switch stays as it was.
+      how.box.value = "";
+      example.box.value = "";
+      how.box.dispatchEvent(new Event("input"));
+      example.box.dispatchEvent(new Event("input"));
+      persist({ ...about, how: "", example: "" }, true);
+    },
+    { id: "about-clear" },
+  );
+  return el(
+    "section",
+    { class: "about-me", "aria-labelledby": "about-heading" },
+    el("h4", { id: "about-heading", text: "About how I work" }),
+    ...how.nodes,
+    ...example.nodes,
+    el("p", { class: "hint", text: ABOUT_NOTE }),
+    el("p", {}, on, " ", el("label", { for: "about-on", text: "Use this when the AI helps me" })),
+    el("div", { class: "kind-buttons" }, clear),
+    live,
+  );
 }

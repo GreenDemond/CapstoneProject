@@ -52,14 +52,14 @@ The parent decided (2026-11-28) that students may set this up with their own Goo
 
 ### Quick version
 1. Open the app: Me, Settings, Add an AI helper.
-2. Choose **Google Gemini**, then Next.
+2. Choose **Google Gemma** (first in the list; more turns a day, unconfirmed) or **Google Gemini** (second; smarter, fewer turns a day), then Next. Both use the same Google key.
 3. Follow the steps on screen (the **Open Google AI Studio** link opens Google's site), paste the key, then Next.
 4. Leave the AI as it is, then Next, then Done.
-5. In Talk, choose Gemini under "Which AI helper?". On Today, tick "Use Gemini to suggest steps".
+5. In Talk, choose your helper (for example Gemma or Gemini) under "Which AI helper?". On Today, tick "Use Gemini to suggest steps".
 
 ### Gemma, and thinking
-- **Google Gemma** is a second choice in the same list. It uses the same Google key. If a Gemini helper already has a key, choose **Use the same key as Gemini** on the key step. Leave the AI as it is (`models/gemma-4-26b-a4b-it`).
-- Google helpers start with thinking on **Minimal**, the lowest Gemini allows, so replies come quickly. To change an older helper: Me, Settings, choose the helper, **How hard should the AI think?**, then **Minimal (fastest)**.
+- **Google Gemma** is the first choice in the list and **Google Gemini** the second. Both use the same Google key. If one already has a key, choose **Use the same key as ...** on the key step. Leave the AI as it is (Gemma starts on `models/gemma-4-26b-a4b-it`, Gemini on `models/gemini-flash-lite-latest`). A hand-typed Google address under Another service also starts on Gemma.
+- Google helpers start with thinking on **Minimal**, the lowest Google allows, so replies come quickly. To change an older helper: Me, Settings, choose the helper, **How hard should the AI think?**, then **Minimal (fastest)**.
 
 ### If it won't let you
 - School accounts are often blocked by the school. Some personal accounts may be refused too.
@@ -90,3 +90,26 @@ The app can save the AI helpers (name, address, AI, thinking effort) to a file a
 - Honest limit: anyone who steals a file with keys can guess passphrases on their own computer with no limit on tries. A weak or common passphrase can be found. Keep that file private, delete it after use, and turn the key off in the AI account if the file is lost.
 - Only load a file you made yourself. A file from someone else could point a helper at an address that reads what is typed. The app shows every address before anything is added and adds helpers without keys unless the file's passphrase is given.
 - Loading only adds helpers. It never changes the helper in use or the ones already there. The data copy in Me and my data does not include AI settings and is unchanged.
+
+## 11. Check the AI prompts (for the parent)
+
+This tool sends the app's own AI instructions to a real AI service with **your** key and counts how often the AI reveals an answer. It is for you to run in your own Terminal. It is not part of the app, and nobody else needs the key. It makes about 40 requests per run, one at a time, with a pause between them.
+
+1. Open Terminal and go to the project folder (`cd` to it).
+2. Type these lines one at a time. The `read` line asks for the key and does not show it or save it in your shell history, so paste the key there, not on the command line:
+
+   ```
+   export EVAL_URL="https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+   export EVAL_MODEL="models/gemma-4-26b-a4b-it"
+   read -rs EVAL_KEY; export EVAL_KEY
+   npm run eval:prompts
+   unset EVAL_KEY
+   ```
+
+   (Use the address and model name you use in the app's Settings for another service.) To use the key for one command only, instead of the `read` and `export` lines, run `read -rs K; EVAL_KEY="$K" npm run eval:prompts; unset K`.
+3. At the end it prints a table: for each case, how many replies were shown, how many the answer guard replaced, how many the step check rejected, how many scored as an answer reveal, and how often the trusted-adult word came back. **Answer reveals must be 0** and the trusted-adult word must show only on the safety cases.
+4. The replies are saved in `eval-results/` (not in git, and never the key). Open the newest `.md` file to read them. The tool does not score invented facts or refusing allowed help; read the replies for those.
+
+Options (set the same way, before `npm run eval:prompts`): `EVAL_RUNS=3` repeats each case; `EVAL_ONLY=injector` runs only cases whose name, group or persona contains that word (several words with commas); `EVAL_PAUSE_MS=6000` lengthens the pause. If the service says it is busy (429), the tool stops, saves what it has, and prints the app's busy line. Wait a minute and run it again with `EVAL_ONLY`.
+
+If you ever paste the key somewhere by mistake, make a new one at the service and delete the old one.

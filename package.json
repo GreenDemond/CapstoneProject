@@ -10,13 +10,17 @@
     "test:browser": "playwright test --trace off",
     "test:browser:isolated": "node scripts/test-browser-isolated.mjs",
     "build:site": "node scripts/build-site.mjs",
+    "eval:prompts": "node scripts/prompt-eval.mjs",
+    "vendor": "node scripts/copy-vendor.mjs",
     "lint": "eslint .",
-    "check": "npm run lint && npm run test:logic && npm run test:browser"
+    "check": "npm run lint && npm run test:logic && npm run vendor && npm run test:browser"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@huggingface/transformers": "4.3.2",
     "@playwright/test": "1.65.1",
     "eslint": "10.15.0",
-    "globals": "17.14.0"
+    "globals": "17.14.0",
+    "onnxruntime-web": "1.31.0-dev.20260911-2a43ec07e"
   }
 }

@@ -90,7 +90,7 @@ Plain rows, one button each: **Rename**; **Change the AI** (the pick step alone,
 | Key rejected (401, 403) | "That key didn't work. Check you copied all of it. A grown-up can help you get a new one." |
 | Address or AI not found (400, 404) | "Something doesn't match. Let's check the address and the AI together." |
 | Out of credit (402) | "This key is out of credit. Whoever manages the account can add more." |
-| Busy (429, 5xx) | "This AI is busy right now. Try again in a minute." |
+| Busy (429, 5xx) | **Changed 2026-11-28 (design/out-of-turns.md):** 429 "This AI is busy. Wait a minute and try again." (plus the other-service sentence); 5xx "The service had a problem. Try again in a moment." |
 | Can't connect | "Couldn't reach it. Check your internet. If it still fails, ask a grown-up." |
 | Can't read the list | "Couldn't load the list. You can type the AI's name below." |
 | Empty reply | "It replied, but the reply was empty. Try a different AI." |
