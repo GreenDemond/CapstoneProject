@@ -229,6 +229,23 @@ export function saveStepTipsHidden(hidden, storage = defaultStorage()) {
   return saveSection("tips", hidden === true ? { stepTipsHidden: true } : null, storage);
 }
 
+// Whether the weekly look-back shows the student's goal ("Show my goal here", design/reflection-ai-reply.md). On unless it
+// was turned off: anything that is not exactly false loads as on. Only the off state is stored.
+export function loadShowGoal(storage = defaultStorage()) {
+  if (!storage) {
+    return true;
+  }
+  try {
+    return readSection(storage, "lookbackGoal")?.show !== false;
+  } catch {
+    return true;
+  }
+}
+
+export function saveShowGoal(show, storage = defaultStorage()) {
+  return saveSection("lookbackGoal", show === false ? { show: false } : null, storage);
+}
+
 // Whether the first-visit welcome note was hidden (design/tabs-w3.md). Anything that is not exactly true loads as not seen.
 export function loadWelcomeSeen(storage = defaultStorage()) {
   if (!storage) {
@@ -526,6 +543,7 @@ export function loadForBackup(storage = defaultStorage()) {
     moments: loadMoments(storage),
     helps: loadHelps(storage),
     blocks: loadBlockAnswers(storage),
+    reflections: loadReflections(storage),
     chatSettings: loadChatSettings(storage),
     about: loadAbout(storage),
     tipsHidden: loadStepTipsHidden(storage),
