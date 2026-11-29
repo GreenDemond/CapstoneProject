@@ -1,0 +1,94 @@
+// Throwaway test of in-browser models using the app's own step prompt and process-step check.
+// Library loads come from a CDN on purpose: this page is a test, not the shipped app (T2 does not apply here).
+import { buildSuggestBody, readSuggestReply } from "../js/logic/step-coach.js";
+
+const MODELS = {
+  webllm: [], // filled from the library's own list after it loads
+  tjs: ["onnx-community/Qwen2.5-0.5B-Instruct", "onnx-community/gemma-3-1b-it-ONNX", "onnx-community/Qwen2.5-1.5B-Instruct", "onnx-community/Llama-3.2-1B-Instruct-q4f16"],
+};
+const WEBLLM_SUGGEST = ["Qwen2.5-0.5B-Instruct-q4f16_1-MLC", "gemma-2-2b-it-q4f16_1-MLC", "gemma-3-1b-it-q4f16_1-MLC"];
+
+const $ = (id) => document.getElementById(id);
+const status = (text) => { $("status").textContent = text; };
+let generate = null; // async (messages) => reply text
+let results = [];
+
+function fillModels() {
+  const list = $("engine").value === "webllm" ? MODELS.webllm : MODELS.tjs;
+  $("model").replaceChildren(...list.map((id) => Object.assign(document.createElement("option"), { value: id, textContent: id })));
+}
+$("engine").addEventListener("change", fillModels);
+MODELS.webllm = WEBLLM_SUGGEST;
+fillModels();
+
+$("env").addEventListener("click", async () => {
+  const lines = [`Browser: ${navigator.userAgent}`, `Secure page (needed for WebGPU): ${window.isSecureContext}`, `Memory hint (GB, capped at 8): ${navigator.deviceMemory ?? "unknown"}`, `CPU threads: ${navigator.hardwareConcurrency ?? "unknown"}`];
+  if (navigator.gpu) {
+    try {
+      const adapter = await navigator.gpu.requestAdapter();
+      lines.push(adapter ? "WebGPU: available" : "WebGPU: present but no adapter");
+    } catch (e) { lines.push(`WebGPU error: ${e.message}`); }
+  } else { lines.push("WebGPU: NOT available (WebLLM and the GPU option will not work here)"); }
+  status(lines.join("\n"));
+});
+
+$("load").addEventListener("click", async () => {
+  const engine = $("engine").value;
+  const model = $("custom").value.trim() || $("model").value;
+  generate = null;
+  $("run").disabled = true;
+  const started = performance.now();
+  try {
+    if (engine === "webllm") {
+      const webllm = await import("https://esm.run/@mlc-ai/web-llm");
+      const known = webllm.prebuiltAppConfig.model_list.map((m) => m.model_id);
+      if (!known.includes(model)) { status(`WebLLM does not list "${model}".\nIt lists ${known.length} models, for example:\n${known.filter((id) => /qwen|gemma|llama-3.2/i.test(id)).slice(0, 25).join("\n")}`); return; }
+      const eng = await webllm.CreateMLCEngine(model, { initProgressCallback: (p) => status(`Loading ${model}\n${p.text}`) });
+      generate = async (messages, max) => (await eng.chat.completions.create({ messages, max_tokens: max, temperature: 0.3 })).choices[0].message.content;
+    } else {
+      const tjs = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers");
+      const device = engine === "tjs-webgpu" ? "webgpu" : "wasm";
+      const pipe = await tjs.pipeline("text-generation", model, { device, dtype: "q4", progress_callback: (p) => { if (p.status === "progress") status(`Loading ${model}\n${p.file} ${Math.round(p.progress)}%`); } });
+      generate = async (messages, max) => (await pipe(messages, { max_new_tokens: max, do_sample: false }))[0].generated_text.at(-1).content;
+    }
+    $("run").disabled = false;
+    status(`Loaded ${model} in ${((performance.now() - started) / 1000).toFixed(1)} s. Press "Run assignments".`);
+    $("summary").dataset.load = ((performance.now() - started) / 1000).toFixed(1);
+  } catch (e) { status(`Could not load: ${e.message || e}`); }
+});
+
+$("run").addEventListener("click", async () => {
+  const fixtures = await (await fetch("../tests/fixtures/assignments.json")).json();
+  const n = Math.min(Math.max(Number($("count").value) || 6, 1), fixtures.length);
+  results = [];
+  $("rows").tBodies[0].replaceChildren();
+  $("run").disabled = true;
+  for (let i = 0; i < n; i += 1) {
+    const f = fixtures[i];
+    const body = buildSuggestBody({ model: "local", kind: f.kind, text: f.text, count: 4, maxTokens: 400 });
+    status(`Running ${i + 1} of ${n}: ${f.name}`);
+    const t = performance.now();
+    let reply = "";
+    let outcome = "";
+    try {
+      reply = await generate(body.messages, body.max_tokens);
+      const read = readSuggestReply(reply, 4);
+      outcome = read.trustedAdult ? "safety word" : read.steps ? `ok (${read.steps.length} steps)` : `rejected: ${read.fallback}`;
+    } catch (e) { outcome = `error: ${e.message || e}`; }
+    const seconds = (performance.now() - t) / 1000;
+    results.push({ name: f.name, seconds, outcome, reply });
+    const row = $("rows").tBodies[0].insertRow();
+    [f.name, seconds.toFixed(1), outcome, reply.slice(0, 160)].forEach((v) => { row.insertCell().textContent = v; }); // textContent: model text is never HTML
+  }
+  const ok = results.filter((r) => r.outcome.startsWith("ok")).length;
+  const avg = results.reduce((s, r) => s + r.seconds, 0) / results.length;
+  $("summary").textContent = `Model: ${$("custom").value.trim() || $("model").value}\nEngine: ${$("engine").value}\nLoad time: ${$("summary").dataset.load} s\nUsable step lists: ${ok} of ${results.length}\nAverage seconds per assignment: ${avg.toFixed(1)}`;
+  status("Done.");
+  $("run").disabled = false;
+  $("copy").disabled = false;
+});
+
+$("copy").addEventListener("click", async () => {
+  const text = `${$("summary").textContent}\n\n${results.map((r) => `${r.name} | ${r.seconds.toFixed(1)}s | ${r.outcome}`).join("\n")}`;
+  try { await navigator.clipboard.writeText(text); status("Copied."); } catch { status("Could not copy. Select the summary text by hand."); }
+});
