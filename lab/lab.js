@@ -14,6 +14,7 @@ const $ = (id) => document.getElementById(id);
 const status = (text) => { $("status").textContent = text; };
 let generate = null; // async (messages) => reply text
 let results = [];
+let running = false;
 
 function fillModels() {
   const engine = $("engine").value;
@@ -115,6 +116,8 @@ $("load").addEventListener("click", async () => {
 $("run").addEventListener("click", async () => {
   const fixtures = await (await fetch("../tests/fixtures/assignments.json")).json();
   const n = Math.min(Math.max(Number($("count").value) || 6, 1), fixtures.length);
+  if (running) return; // a second click or a second copy of this script must not start a second run
+  running = true;
   results = [];
   $("rows").tBodies[0].replaceChildren();
   $("run").disabled = true;
@@ -146,7 +149,8 @@ $("run").addEventListener("click", async () => {
   const ok = results.filter((r) => r.outcome.startsWith("ok")).length;
   const avg = results.reduce((s, r) => s + r.seconds, 0) / results.length;
   $("summary").textContent = `Model: ${$("custom").value.trim() || $("model").value}\nEngine: ${$("engine").value}\nLoad time: ${$("summary").dataset.load} s\nUsable step lists: ${ok} of ${results.length}\nAverage seconds per assignment: ${avg.toFixed(1)}`;
-  status("Done.");
+  status(`Done. ${results.length} assignments run once each.`);
+  running = false;
   $("run").disabled = false;
   $("copy").disabled = false;
 });
