@@ -18,7 +18,7 @@ import {
   noteFor,
 } from "../logic/step-editor.js";
 import { STEP_TIPS_TITLE, STEP_TIPS_LINES } from "../logic/step-count.js";
-import { loadStepTipsHidden, saveStepTipsHidden } from "../storage.js";
+import { loadStepTipsHidden, saveStepTipsHidden, loadAbout } from "../storage.js";
 import {
   ownMissing,
   OWN_EDITOR_TITLE,
@@ -342,7 +342,7 @@ async function giveIdea() {
   ideaAbort = abort;
   focusTarget = "#idea-status";
   render();
-  const result = coachHelper() ? await runIdea({ kind: context.kind, assignment: context.assignment, className: context.className, stepsSoFar: cleanSteps(draft) }, abort.signal) : { fallback: true };
+  const result = coachHelper() ? await runIdea({ kind: context.kind, assignment: context.assignment, className: context.className, stepsSoFar: cleanSteps(draft), aboutMe: loadAbout() }, abort.signal) : { fallback: true };
   if (run !== ideaRun || result.aborted) {
     return;
   }

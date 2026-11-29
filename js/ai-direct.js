@@ -121,11 +121,11 @@ async function postWithThinking(service, key, body, signal) {
 // Suggest some to start. Returns { steps }, { trustedAdult: true }, or { error } with a plain line (paste screen
 // wording). effortRefused: true is added when the AI refused the thinking setting.
 // input: { text, kind (an id such as "problem-set"), className (optional), count (3, 5 or 8) }.
-export async function askService(service, key, { text, kind, className = "", count, otherReady = false, aboutMe = null }, signal) {
+export async function askService(service, key, { text, kind, className = "", count, otherReady = false, aboutMe = null, classSteps = [] }, signal) {
   if (text.length > MAX_TEXT) {
     return { error: "That text is too long to send. Shorten it and try again." };
   }
-  const result = await postWithThinking(service, key, buildSuggestBody({ model: service.model, kind, text, className, count, maxTokens: 1500, aboutMe }), signal);
+  const result = await postWithThinking(service, key, buildSuggestBody({ model: service.model, kind, text, className, count, maxTokens: 1500, aboutMe, classSteps }), signal);
   if (result.failed) {
     return { error: COULDNT_REACH };
   }
@@ -178,15 +178,15 @@ export async function askMove(service, key, { moveKey, facts, source = "", targe
 
 // Give me an idea: one next step. Returns { idea }, { trustedAdult: true }, { fallback: true } or { aborted: true }.
 // Any failure is a fallback; nothing blames the student.
-export async function askIdea(service, key, { kind, assignment, className = "", stepsSoFar = [] }, signal) {
-  const result = await postWithThinking(service, key, buildIdeaBody({ model: service.model, kind, assignment, className, stepsSoFar }), signal);
+export async function askIdea(service, key, { kind, assignment, className = "", stepsSoFar = [], aboutMe = null }, signal) {
+  const result = await postWithThinking(service, key, buildIdeaBody({ model: service.model, kind, assignment, className, stepsSoFar, aboutMe }), signal);
   if (result.failed === "aborted") {
     return { aborted: true };
   }
   if (result.failed || !result.response.ok || result.badBody) {
     return { fallback: true };
   }
-  return readIdeaReply(result.data?.choices?.[0]?.message?.content, stepsSoFar);
+  return readIdeaReply(result.data?.choices?.[0]?.message?.content, stepsSoFar, aboutMe);
 }
 
 export const SEARCH_NEEDS_CREDIT = "Web search needs credit on your OpenRouter account. Untick Search the web to keep chatting for free.";
@@ -213,7 +213,8 @@ export async function askChat(service, key, { kind, guide, length, messages, sea
     return { error: "The service answered in a way the app doesn't understand." };
   }
   const data = result.data;
-  const reply = readChatReply(data, length, aboutMe);
+  const studentWords = messages.filter((m) => m?.role === "user").map((m) => m.text).join(" ");
+  const reply = readChatReply(data, length, aboutMe, studentWords);
   return result.effortRefused ? { ...reply, effortRefused: true } : reply;
 }
 

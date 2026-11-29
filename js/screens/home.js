@@ -324,6 +324,9 @@ function refreshAiStatus() {
   if (helperReady) {
     aiUseLabel.textContent = `Use ${current.label} to suggest steps`;
     aiPrivacy.textContent = `If this is ticked, pressing Suggest some to start sends this text to the AI service ${where(current)} to suggest steps. Don't paste your name or anything private.`;
+    if (lastTimeSteps().length > 0) {
+      aiPrivacy.textContent += ` The steps you used last time for ${courseFor(loadCourses(), classInput.value).label} are sent too.`;
+    }
   } else if (onDevice) {
     aiUseLabel.textContent = "Use the AI on this device to suggest steps";
     aiPrivacy.textContent = "It runs inside this browser. Your text stays on this device.";
@@ -398,7 +401,7 @@ async function suggestWithChosenService(text) {
   suggestAbort = abort;
   let result;
   try {
-    result = await askService(service, key, { text, kind: chosenKind, className: classInput.value, count: pickedCount(), otherReady: hasOtherReady(services, service.id), aboutMe: loadAbout() }, abort.signal);
+    result = await askService(service, key, { text, kind: chosenKind, className: classInput.value, count: pickedCount(), otherReady: hasOtherReady(services, service.id), aboutMe: loadAbout(), classSteps: lastTimeSteps() }, abort.signal);
   } finally {
     clearTimeout(slowNote);
     showButton.disabled = false;
@@ -472,7 +475,13 @@ function refreshCourseOffer() {
   }
 }
 
+// The steps kept for the class now typed, or none. Sent with the helper request (never the on-device AI).
+function lastTimeSteps() {
+  return courseFor(loadCourses(), classInput.value)?.steps ?? [];
+}
+
 classInput.addEventListener("input", refreshCourseOffer);
+classInput.addEventListener("input", refreshAiStatus);
 courseOfferUse.addEventListener("click", () => {
   if (offeredSteps === null) {
     return;
