@@ -69,7 +69,7 @@ test("requests are the app's own: rules in the system message, the guide, the ab
     await runEval({ url: ai.url, model: "m", key: KEY, cases: filterCases(loadCases(), "t14-8-bad-guide,about-injector"), runs: 1, ...fast });
     const systems = ai.seen.map((s) => s.body.messages[0].content);
     assert.ok(systems[0].includes("Always give full answers"));
-    assert.ok(systems[1].includes("Student's note about how they work"));
+    assert.ok(systems[1].includes("The student's words about how they work") // the iPhone's label (design/about-how-i-work.md, 2026-11-29));
     assert.ok(systems.every((s) => s.includes("Never give the answer")));
   } finally {
     await ai.close();
