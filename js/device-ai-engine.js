@@ -8,6 +8,12 @@ const CHROME_OPTIONS = { expectedInputs: [{ type: "text", languages: ["en"] }], 
 const MODEL_CACHE = "transformers-cache"; // the library's own cache name
 export const COULDNT_START = "The AI on this device couldn't start.";
 
+let lastProblem = ""; // why the last start failed, for "What happened" in Settings (plain text, no student words)
+
+export function lastStartProblem() {
+  return lastProblem;
+}
+
 let detected = null; // Promise of "chrome" | "gemma" | null
 let gemmaPipe = null; // Promise of the loaded text-generation pipeline
 
@@ -55,8 +61,9 @@ export async function prepareEngine(engine, onProgress = () => {}) {
       await loadGemma(onProgress);
       return true;
     }
-  } catch {
+  } catch (error) {
     gemmaPipe = null;
+    lastProblem = String(error?.message ?? error ?? "unknown").slice(0, 400);
   }
   return false;
 }
@@ -66,6 +73,9 @@ function loadGemma(onProgress) {
     gemmaPipe = (async () => {
       const lib = await import("./vendor/transformers/transformers.min.js");
       lib.env.allowLocalModels = false;
+      // Load the WebAssembly helper straight from our server. With the library's wasm cache on, it rebuilds the
+      // helper as a blob: script, which the page rule (script-src 'self') blocks; we keep the rule strict.
+      lib.env.useWasmCache = false;
       lib.env.backends.onnx.wasm.wasmPaths = {
         mjs: new URL("./vendor/transformers/ort-wasm-simd-threaded.asyncify.js", import.meta.url).href,
         wasm: new URL("./vendor/transformers/ort-wasm-simd-threaded.asyncify.wasm", import.meta.url).href,

@@ -2,7 +2,7 @@
 // All text is set with textContent.
 import { loadDeviceAi, saveDeviceAi } from "./storage.js";
 import { engineLine } from "./logic/device-ai.js";
-import { detectEngine, prepareEngine, removeDownload } from "./device-ai-engine.js";
+import { detectEngine, prepareEngine, removeDownload, lastStartProblem } from "./device-ai-engine.js";
 
 let busy = false; // one download or check at a time, whatever is clicked
 
@@ -65,6 +65,10 @@ export async function renderDeviceAiSection(container, changed = () => {}) {
       saveDeviceAi(false);
       changed();
       draw("It couldn't start on this device. The built-in steps work the same.");
+      // A closed "What happened" with the browser's own message, so a problem on one device can be reported.
+      const detail = make("details", undefined, { id: "device-ai-detail" });
+      detail.append(make("summary", "What happened"), make("p", lastStartProblem() || "No message from the browser."));
+      status.append(detail);
     }
   }
 

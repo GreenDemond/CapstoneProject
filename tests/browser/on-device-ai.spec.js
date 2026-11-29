@@ -73,6 +73,7 @@ test("Chrome's AI: off until turned on, then Suggest uses it, with the small-mod
   await turnOn(page);
   await expect(page.locator("#ai-box")).toBeVisible();
   await expect(page.locator("#ai-use-label")).toHaveText("Use the AI on this device to suggest steps");
+  await expect(page.locator("#ai-status")).toHaveText("Using: the AI on this device");
   await expect(page.locator("#ai-privacy")).toHaveText("It runs inside this browser. Your text stays on this device.");
   await expect(page.locator("#paste-hint")).toHaveText("Paste the instructions or what you have to do. This stays on your device.");
 

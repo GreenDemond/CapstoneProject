@@ -328,6 +328,7 @@ function refreshAiStatus() {
       aiPrivacy.textContent += ` The steps you used last time for ${courseFor(loadCourses(), classInput.value).label} are sent too.`;
     }
   } else if (onDevice) {
+    aiStatus.textContent = "Using: the AI on this device"; // not the "No AI is set up yet" line (design/on-device-ai.md)
     aiUseLabel.textContent = "Use the AI on this device to suggest steps";
     aiPrivacy.textContent = "It runs inside this browser. Your text stays on this device.";
   }

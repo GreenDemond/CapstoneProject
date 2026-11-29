@@ -45,3 +45,7 @@ Transformers.js 4.3.2 (Apache-2.0, with ONNX Runtime Web, MIT) is copied from `n
 - Rules: hints only (own prompt plus the app's checks; untested answer attempts listed above). Nothing leaves but downloads (T8 draft). No diagnosis, no shame, no comparison.
 - DECISIONS: T2 exception and the page rule change recorded for the parent. T5 holds: the no-AI path is unchanged and the default.
 - One thing on screen: one tick box on the paste screen.
+
+## Fix 2026-11-29: Gemma could not start
+On the parent's Mac, Turn it on failed. Reproduced in a WebGPU test browser: the library rebuilt its WebAssembly helper as a `blob:` script ("no available backend found"), and the page rule `script-src 'self' 'wasm-unsafe-eval'` blocks blob scripts. Fix: `env.useWasmCache = false`, so the helper loads straight from `js/vendor/`; the page rule stays as strict. Confirmed in the test browser (Gemma starts) and by the parent (works on his Mac). Also: when it cannot start, Settings shows a closed **What happened** with the browser's own message, for reporting from other devices; and the paste screen says "Using: the AI on this device" instead of "No AI is set up yet" when it is on.
+
