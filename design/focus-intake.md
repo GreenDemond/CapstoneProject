@@ -12,7 +12,7 @@ No questionnaire has been shown to predict what helps a person focus (`01-eviden
 
 - The paste screen gets one extra button, **How I like to work**, shown below the paste box. It opens the intake only when the student taps it.
 - The intake is never shown on a first visit or on later visits by itself.
-- In this build nothing is saved, so a page refresh or closing the tab loses the answers. The student starts again. This is stated on the start screen: "Your answers are kept only while this page stays open."
+- Since 2026-11-29 the answers are saved on this device (see `design/intake-saved.md`). The start screen says: "Your answers are saved on this device only. You can delete them in What the app remembers."
 
 ## What the student sees and does
 
