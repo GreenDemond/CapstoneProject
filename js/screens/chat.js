@@ -2,6 +2,8 @@
 // A plain chat with the AI helper the student chose. Chats are saved on this device (up to 10).
 // Replies are shown whole, as text, never as HTML. The screen is built once; new messages are added to
 // the log and the status line is changed in place, so screen readers announce only what is new.
+import { rate } from "../learner.js";
+import { feedbackRow } from "../ui/feedback-row.js";
 import { KINDS } from "../logic/starter-steps.js";
 import { loadWork, loadChats, saveChats, deleteAllChats, loadChatSettings, loadAbout } from "../storage.js";
 import { inUseHelper, isReady, talkHelperMenu, effortRefusedLine } from "../logic/ai-services.js";
@@ -669,6 +671,11 @@ async function sendChat() {
     addChatBubble("note", HINTS_ONLY_LINE, { flagged: true });
   } else {
     addChatBubble("ai", result.text);
+    // Under this live reply only: a reply in a reopened chat is not asked about again.
+    if (chatParts) {
+      chatParts.log.append(feedbackRow({ move: "chat", what: "the AI's reply", onRate: rate }));
+      chatParts.log.scrollTop = chatParts.log.scrollHeight;
+    }
     if (result.effortRefused && !effortLineShown) {
       effortLineShown = true;
       setChatStatus(effortRefusedLine(service));
