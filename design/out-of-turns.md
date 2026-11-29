@@ -11,7 +11,7 @@ One line used to cover 402, 429 and 5xx ("The service is busy or out of credit r
 | 400, 404 | "The service didn't accept the address or the model name. Check both in Settings." (unchanged) |
 | 402 from OpenRouter (`openrouter.ai`) | "The service is out of credit right now. Try again later." (in the add check and Test it again: the existing "This key is out of credit. Whoever manages the account can add more.") |
 | 402 from any other host | "The service couldn't answer. Try again later." (no credit claim) |
-| 429 | "This AI is busy. Wait a minute and try again." plus, only when the student has at least one OTHER ready helper, " If it keeps happening, try your other service." |
+| 429 | One line for everyone (hand-off update, 2026-11-29, same as the iPhone): "This AI is busy or out of turns for now. Wait a minute and try again. If it keeps happening, try your other service or come back tomorrow." Google does not say whether a 429 is per minute or per day, so there is no "today" line and no 429 body is needed. |
 | 5xx | "The service had a problem. Try again in a moment." |
 | anything else | "The service couldn't answer. Try again later." |
 

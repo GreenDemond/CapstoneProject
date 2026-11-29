@@ -3,8 +3,7 @@ import { KEY, standIn, openSettings, addOther } from "./helpers/ai.js";
 import { openScreen } from "./helpers/nav.js";
 
 // The out-of-turns lines and the "What the service said" view (design/out-of-turns.md). Stand-in services only.
-const BUSY = "This AI is busy. Wait a minute and try again.";
-const OTHER_SERVICE = " If it keeps happening, try your other service.";
+const BUSY = "This AI is busy or out of turns for now. Wait a minute and try again. If it keeps happening, try your other service or come back tomorrow."; // one line for every 429 (shared spec update)
 
 async function toChat(page) {
   await page.getByRole("button", { name: "Back" }).click();
@@ -16,7 +15,7 @@ async function say(page, text) {
   await page.getByRole("button", { name: "Send", exact: true }).click();
 }
 
-test("Test it again on a 429: busy line, no 'other service' sentence with one helper, and the closed details show status and message", async ({ page }) => {
+test("Test it again on a 429: the one busy line, and the closed details show status and message", async ({ page }) => {
   await standIn(page);
   await openSettings(page);
   await addOther(page, { name: "Only" });
@@ -25,7 +24,6 @@ test("Test it again on a 429: busy line, no 'other service' sentence with one he
   await page.getByRole("button", { name: /^Test .* again/ }).click();
   const line = page.locator(".setup-message", { hasText: BUSY });
   await expect(line).toContainText(BUSY, { timeout: 15000 });
-  await expect(line).not.toContainText("try your other service");
   await expect(line).not.toContainText(/too many|quota|credit/i);
   await expect(line.getByText("What the service said")).toBeVisible();
   const said = line.locator("details.service-said");
@@ -37,7 +35,7 @@ test("Test it again on a 429: busy line, no 'other service' sentence with one he
   expect(await page.content()).not.toContain(KEY);
 });
 
-test("Test it again on a 429 with a second ready helper adds the other-service sentence", async ({ page }) => {
+test("Test it again on a 429 with a second ready helper shows the same one line", async ({ page }) => {
   await standIn(page);
   await openSettings(page);
   await addOther(page, { name: "First", model: "small-model" });
@@ -46,7 +44,7 @@ test("Test it again on a 429 with a second ready helper adds the other-service s
   await page.getByRole("button", { name: /^Manage First/ }).click();
   await page.getByRole("button", { name: /^Test .* again/ }).click();
   const line = page.locator(".setup-message", { hasText: BUSY });
-  await expect(line).toContainText(BUSY + OTHER_SERVICE, { timeout: 15000 });
+  await expect(line).toContainText(BUSY, { timeout: 15000 });
   await line.locator("details summary").click();
   await expect(line.locator("details")).toContainText("Status: 429");
 });
@@ -73,7 +71,7 @@ test("Talk: a 503 says the service had a problem; a 402 from a non-OpenRouter ho
   await expect(status).toContainText("(no message)");
 });
 
-test("Talk: a 429 with two ready helpers says busy plus the other service, never red, no counter", async ({ page }) => {
+test("Talk: a 429 with two ready helpers shows the one busy line, never red, no counter", async ({ page }) => {
   await standIn(page);
   await openSettings(page);
   await addOther(page, { name: "First", model: "small-model" });
@@ -82,6 +80,6 @@ test("Talk: a 429 with two ready helpers says busy plus the other service, never
   await toChat(page);
   await say(page, "hello");
   const status = page.locator("#chat-status");
-  await expect(status).toContainText(BUSY + OTHER_SERVICE);
+  await expect(status).toContainText(BUSY);
   await expect(status).not.toContainText(/too many|\d+ (times|tries)/i);
 });

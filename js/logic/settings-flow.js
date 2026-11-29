@@ -1,5 +1,5 @@
 // The rules behind the AI helpers screens (design/settings-ux.md v2). No screen or network code here.
-import { kindForStatus, BUSY_LINE, OTHER_SERVICE_LINE, PROBLEM_LINE, COULDNT_ANSWER_LINE } from "./service-failure.js";
+import { kindForStatus, BUSY_LINE, PROBLEM_LINE, COULDNT_ANSWER_LINE } from "./service-failure.js";
 import { chatAddress, isReady, OPENROUTER_DEFAULT_MODEL, GOOGLE_DEFAULT_MODEL, GOOGLE_GEMINI_MODEL, GOOGLE_HOST, hostOf, nameTaken, MAX_LABEL, NAME_TAKEN } from "./ai-services.js";
 
 export const OPENROUTER_BASE = "https://openrouter.ai/api/v1";
@@ -211,12 +211,8 @@ const MESSAGES = {
   listSaveFailed: "Couldn't save on this device, so nothing was saved.",
 };
 
-// otherReady: the student has another ready helper, so a busy line also points to it.
-// chatUrl is kept so callers need not change; no line depends on the host any more.
+// chatUrl and otherReady are kept so callers need not change; no line depends on them any more.
 // eslint-disable-next-line no-unused-vars
-export function setupMessage(kind, _chatUrl = null, otherReady = false) {
-  if (kind === "busy" && otherReady) {
-    return BUSY_LINE + OTHER_SERVICE_LINE;
-  }
+export function setupMessage(kind, _chatUrl = null, _otherReady = false) {
   return MESSAGES[kind] ?? MESSAGES.network;
 }

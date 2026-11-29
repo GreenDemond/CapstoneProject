@@ -5,8 +5,9 @@ import { isReady, hostOf } from "./ai-services.js";
 export const KEY_LINE = "The service didn't accept the key. Check it in Settings.";
 export const ADDRESS_LINE = "The service didn't accept the address or the model name. Check both in Settings.";
 export const CREDIT_LINE = "The service is out of credit right now. Try again later.";
-export const BUSY_LINE = "This AI is busy. Wait a minute and try again.";
-export const OTHER_SERVICE_LINE = " If it keeps happening, try your other service.";
+// One line for every 429, the same as the iPhone (shared spec, update 2026-11-28): Google does not say whether a 429
+// is per minute or per day, so there is no "today" wording and no counter.
+export const BUSY_LINE = "This AI is busy or out of turns for now. Wait a minute and try again. If it keeps happening, try your other service or come back tomorrow.";
 export const PROBLEM_LINE = "The service had a problem. Try again in a moment.";
 export const COULDNT_ANSWER_LINE = "The service couldn't answer. Try again later.";
 
@@ -40,7 +41,8 @@ export function kindForStatus(status, chatUrl = "") {
 }
 
 // The line for the paste screen and Talk. otherReady: the student has at least one OTHER ready helper.
-export function failureLine(status, { chatUrl = "", otherReady = false } = {}) {
+// otherReady is still accepted from callers; the busy line no longer depends on it.
+export function failureLine(status, { chatUrl = "" } = {}) {
   switch (kindForStatus(status, chatUrl)) {
     case "key":
       return KEY_LINE;
@@ -49,7 +51,7 @@ export function failureLine(status, { chatUrl = "", otherReady = false } = {}) {
     case "credit":
       return CREDIT_LINE;
     case "busy":
-      return otherReady ? BUSY_LINE + OTHER_SERVICE_LINE : BUSY_LINE;
+      return BUSY_LINE;
     case "problem":
       return PROBLEM_LINE;
     default:

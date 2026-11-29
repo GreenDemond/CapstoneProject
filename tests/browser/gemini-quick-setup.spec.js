@@ -73,7 +73,7 @@ test("Gemini: a 429 shows the busy line (changed 2026-11-28: no quota claim)", a
   await page.getByLabel("Your key").fill(KEY);
   await nextButton(page).click();
   await nextButton(page).click();
-  await expect(page.getByText("This AI is busy. Wait a minute and try again.")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText("This AI is busy or out of turns for now. Wait a minute and try again. If it keeps happening, try your other service or come back tomorrow.")).toBeVisible({ timeout: 15000 });
 });
 
 test("Gemini: keyboard only, all the way to Done", async ({ page }) => {

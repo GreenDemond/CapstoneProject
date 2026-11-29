@@ -23,9 +23,9 @@ test("credit wording only for OpenRouter's 402; any other 402 is neutral", () =>
   }
 });
 
-test("429 says busy, wait a minute; the other-service sentence only when another helper is ready", () => {
-  assert.equal(failureLine(429, { chatUrl: GOOGLE }), "This AI is busy. Wait a minute and try again.");
-  assert.equal(failureLine(429, { chatUrl: GOOGLE, otherReady: true }), "This AI is busy. Wait a minute and try again. If it keeps happening, try your other service.");
+test("429 is one line for everyone, whether or not another helper is ready (shared spec update)", () => {
+  assert.equal(failureLine(429, { chatUrl: GOOGLE }), "This AI is busy or out of turns for now. Wait a minute and try again. If it keeps happening, try your other service or come back tomorrow.");
+  assert.equal(failureLine(429, { chatUrl: GOOGLE, otherReady: true }), "This AI is busy or out of turns for now. Wait a minute and try again. If it keeps happening, try your other service or come back tomorrow.");
   for (const line of [failureLine(429, { otherReady: true }), failureLine(429)]) {
     assert.doesNotMatch(line, /too many|used|quota|credit|\b429\b/i);
   }
@@ -88,13 +88,13 @@ const svc = (url) => ({ id: "s1", url, model: "m", effort: "low" });
 test("askService, askChat and testService return the line, the status and the message for a 429", async () => {
   stand(429, '{"error":{"message":"Please wait before trying again."}}');
   const a = await askService(svc(GOOGLE), KEY, { text: "write a essay on owls", kind: "essay", count: 5 });
-  assert.equal(a.error, "This AI is busy. Wait a minute and try again.");
+  assert.equal(a.error, "This AI is busy or out of turns for now. Wait a minute and try again. If it keeps happening, try your other service or come back tomorrow.");
   assert.equal(a.status, 429);
   assert.equal(a.message, "Please wait before trying again.");
   const a2 = await askService(svc(GOOGLE), KEY, { text: "write a essay on owls", kind: "essay", count: 5, otherReady: true });
-  assert.match(a2.error, /try your other service\.$/);
+  assert.equal(a2.error, "This AI is busy or out of turns for now. Wait a minute and try again. If it keeps happening, try your other service or come back tomorrow.");
   const c = await askChat(svc(GOOGLE), KEY, { kind: "essay", guide: "", length: "normal", messages: [{ role: "user", text: "hi" }], otherReady: true });
-  assert.equal(c.error, "This AI is busy. Wait a minute and try again. If it keeps happening, try your other service.");
+  assert.equal(c.error, "This AI is busy or out of turns for now. Wait a minute and try again. If it keeps happening, try your other service or come back tomorrow.");
   assert.equal(c.status, 429);
   const t = await testService(svc(GOOGLE), KEY);
   assert.deepEqual({ ok: t.ok, kind: t.kind, status: t.status, message: t.message }, { ok: false, kind: "busy", status: 429, message: "Please wait before trying again." });

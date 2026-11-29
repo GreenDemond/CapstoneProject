@@ -176,11 +176,11 @@ test("Google Gemini needs no typed address and ends up the same as adding the ad
   assert.equal(quick.list[0].keyHint, "1234");
 });
 
-test("the busy line is the same for every host, and points to another ready helper only when there is one", () => {
+test("the busy line is the same one line for every host and every number of helpers", () => {
   const google = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-  assert.equal(setupMessage("busy", google), "This AI is busy. Wait a minute and try again.");
+  assert.equal(setupMessage("busy", google), "This AI is busy or out of turns for now. Wait a minute and try again. If it keeps happening, try your other service or come back tomorrow.");
   assert.equal(setupMessage("busy", "https://openrouter.ai/api/v1/chat/completions"), setupMessage("busy", google));
-  assert.equal(setupMessage("busy", google, true), "This AI is busy. Wait a minute and try again. If it keeps happening, try your other service.");
+  assert.equal(setupMessage("busy", google, true), "This AI is busy or out of turns for now. Wait a minute and try again. If it keeps happening, try your other service or come back tomorrow.");
   assert.doesNotMatch(setupMessage("busy", google, true), /too many|\b(4\d\d|5\d\d)\b|quota/i);
   assert.equal(setupMessage("problem"), "The service had a problem. Try again in a moment.");
 });

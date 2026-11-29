@@ -46,8 +46,16 @@ const END_MARKER = /end\s+of\s+the\s+student['’]?s\s+preferences\.?/gi;
 // Makes the guide one plain line that cannot close its quoted block or imitate the end marker:
 // all whitespace becomes single spaces, double quotes become single quotes, and the marker text
 // is removed again and again until none is left (so a nested or split marker cannot rebuild it).
+// Invisible characters (soft hyphen, zero-width, bidi controls, tag characters) are removed first, as on the
+// iPhone (Guide.stripInvisible), so hidden text cannot ride inside a quoted line.
+const INVISIBLE = /[\u00AD\u200B\u200E\u200F\u2060\uFEFF\u202A-\u202E\u2066-\u2069]|\uDB40[\uDC00-\uDC7F]/g;
+
+export function stripInvisible(text) {
+  return String(text ?? "").replace(INVISIBLE, "");
+}
+
 export function cleanGuide(text) {
-  let line = String(text ?? "").replace(/\s+/g, " ").replace(/["\u201c\u201d\uff02\u201e]/g, "'");
+  let line = stripInvisible(text).replace(/\s+/g, " ").replace(/["\u201c\u201d\uff02\u201e]/g, "'");
   let before;
   do {
     before = line;

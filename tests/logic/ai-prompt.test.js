@@ -36,7 +36,7 @@ test("each status code gets a plain line that names what to check", () => {
   // Changed on purpose (2026-11-28): the old one line "busy or out of credit" is split (design/out-of-turns.md).
   assert.match(plainFailure(402, { chatUrl: "https://openrouter.ai/api/v1/chat/completions" }), /out of credit/);
   assert.match(plainFailure(402), /couldn't answer/);
-  assert.match(plainFailure(429), /busy\. Wait a minute/);
+  assert.match(plainFailure(429), /busy or out of turns for now\. Wait a minute/);
   assert.match(plainFailure(503), /had a problem/);
   assert.match(plainFailure(418), /couldn't answer/);
 });
