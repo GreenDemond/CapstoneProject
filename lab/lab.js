@@ -1,5 +1,30 @@
 // Throwaway test of in-browser models using the app's own step prompt and process-step check.
 // Library loads come from a CDN on purpose: this page is a test, not the shipped app (T2 does not apply here).
+// Lab-only prompt for small models: two worked examples and a list of allowed first words (all in the app's verb list).
+// Not the app's prompt. If a small model ever shipped, this would need its own review against rule 1.
+const SMALL_RULES = [
+  "You help a student break an assignment into small steps they do themselves.",
+  "Reply with 4 or 5 lines. One step per line. No numbers, no bullets, no intro, no closing remarks.",
+  "Start every line with one of these words: Read, Write, List, Find, Pick, Plan, Outline, Draft, Check, Review, Gather, Choose, Ask, Try, Solve, Highlight.",
+  "Keep each line under 12 words. Never write the answer, an essay, or facts about the subject.",
+  "",
+  "Example assignment: Write a paragraph about your favorite animal.",
+  "Example reply:",
+  "Pick the animal you want to write about",
+  "List three things you know about it",
+  "Outline the paragraph in three short points",
+  "Draft the first sentence",
+  "Check the paragraph and fix one thing",
+  "",
+  "Example assignment: Read pages 10 to 20 of the book.",
+  "Example reply:",
+  "Skim the headings on those pages",
+  "Read the first five pages",
+  "Ask yourself one question about what you read",
+  "Read the rest of the pages",
+  "Write one sentence about what happened",
+].join("\n");
+
 import { buildSuggestBody, readSuggestReply, explainRejection } from "../js/logic/step-coach.js";
 
 const MODELS = {
@@ -103,12 +128,12 @@ $("load").addEventListener("click", async () => {
       const known = webllm.prebuiltAppConfig.model_list.map((m) => m.model_id);
       if (!known.includes(model)) { status(`WebLLM does not list "${model}".\nIt lists ${known.length} models, for example:\n${known.filter((id) => /qwen|gemma|llama-3.2/i.test(id)).slice(0, 25).join("\n")}`); return; }
       const eng = await webllm.CreateMLCEngine(model, { initProgressCallback: (p) => status(`Loading ${model}\n${p.text}`) });
-      generate = async (messages, max) => (await eng.chat.completions.create({ messages, max_tokens: max, temperature: 0.3 })).choices[0].message.content;
+      generate = async (messages, max, penalty) => (await eng.chat.completions.create({ messages, max_tokens: max, temperature: 0.3, ...(penalty > 1 ? { repetition_penalty: penalty } : {}) })).choices[0].message.content;
     } else {
       const tjs = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers");
       const device = engine === "tjs-webgpu" ? "webgpu" : "wasm";
       const pipe = await tjs.pipeline("text-generation", model, { device, dtype: "q4", progress_callback: (p) => { if (p.status === "progress") status(`Loading ${model}\n${p.file} ${Math.round(p.progress)}%`); } });
-      generate = async (messages, max) => (await pipe(messages, { max_new_tokens: max, do_sample: false }))[0].generated_text.at(-1).content;
+      generate = async (messages, max, penalty) => (await pipe(messages, { max_new_tokens: max, do_sample: false, ...(penalty > 1 ? { repetition_penalty: penalty } : {}) }))[0].generated_text.at(-1).content;
     }
     $("run").disabled = false;
     status(`Loaded ${model} in ${((performance.now() - started) / 1000).toFixed(1)} s. Press "Run assignments".`);
@@ -126,13 +151,16 @@ $("run").addEventListener("click", async () => {
   $("run").disabled = true;
   for (let i = 0; i < n; i += 1) {
     const f = fixtures[i];
-    const body = buildSuggestBody({ model: "local", kind: f.kind, text: f.text, count: 4, maxTokens: 400 });
+    const small = $("prompt").value === "small";
+    const body = buildSuggestBody({ model: "local", kind: f.kind, text: f.text, count: 4, maxTokens: small ? 200 : 400 });
+    if (small) body.messages[0].content = SMALL_RULES;
+    const penalty = Number($("penalty").value) || 1;
     status(`Running ${i + 1} of ${n}: ${f.name}`);
     const t = performance.now();
     let reply = "";
     let outcome = "";
     try {
-      reply = await generate(body.messages, body.max_tokens);
+      reply = await generate(body.messages, body.max_tokens, penalty);
       const read = readSuggestReply(reply, 4);
       outcome = read.trustedAdult ? "safety word" : read.steps ? `ok (${read.steps.length} steps)` : `rejected: ${read.fallback}${explainRejection(reply) ? ` (${explainRejection(reply)})` : ""}`;
     } catch (e) { outcome = `error: ${e.message || e}`; }
@@ -151,7 +179,7 @@ $("run").addEventListener("click", async () => {
   }
   const ok = results.filter((r) => r.outcome.startsWith("ok")).length;
   const avg = results.reduce((s, r) => s + r.seconds, 0) / results.length;
-  $("summary").textContent = `Model: ${$("custom").value.trim() || $("model").value}\nEngine: ${$("engine").value}\nLoad time: ${$("summary").dataset.load} s\nUsable step lists: ${ok} of ${results.length}\nAverage seconds per assignment: ${avg.toFixed(1)}`;
+  $("summary").textContent = `Model: ${$("custom").value.trim() || $("model").value}\nEngine: ${$("engine").value}\nPrompt: ${$("prompt").value}, repetition penalty ${$("penalty").value}\nLoad time: ${$("summary").dataset.load} s\nUsable step lists: ${ok} of ${results.length}\nAverage seconds per assignment: ${avg.toFixed(1)}`;
   status(`Done. ${results.length} assignments run once each.`);
   running = false;
   $("run").disabled = false;

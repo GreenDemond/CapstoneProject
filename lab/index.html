@@ -33,6 +33,14 @@
 <label for="custom">Or type a model id</label>
 <input id="custom" placeholder="optional, overrides the list">
 
+<label for="prompt">Prompt</label>
+<select id="prompt">
+  <option value="app">The app's own prompt (what Gemini and Gemma get)</option>
+  <option value="small">Small-model prompt: examples, allowed first words, no intro</option>
+</select>
+<label for="penalty">Repetition penalty (1 = off; 1.2 stops most loops; Transformers.js and WebLLM only)</label>
+<input id="penalty" type="number" min="1" max="2" step="0.05" value="1.2">
+
 <label for="count">How many assignments to run (1 to 22)</label>
 <input id="count" type="number" min="1" max="22" value="6">
 
