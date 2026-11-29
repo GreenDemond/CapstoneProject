@@ -217,10 +217,20 @@ public struct OwnAIConfig: Equatable, Sendable {
   /// True when chat should say the messages are not encrypted: http, and not a Tailscale address.
   public var needsUnencryptedWarning: Bool { !isEncrypted && !isTailnet }
 
-  /// The provider's page on getting a key, when the address is OpenRouter's.
+  /// The provider's page on getting a key, when the address is OpenRouter's or Google's.
   public var keyHelpURL: URL? {
-    guard let host = url?.host?.lowercased(), host == "openrouter.ai" else { return nil }
-    return URL(string: Words.ownAIKeyHelpURL)
+    guard let host = url?.host?.lowercased() else { return nil }
+    switch host {
+    case "openrouter.ai": return URL(string: Words.ownAIKeyHelpURL)
+    case OwnAIConfig.googleHost: return URL(string: Words.ownAIGoogleKeyHelpURL)
+    default: return nil
+    }
+  }
+
+  /// The words on the key help link for this address.
+  public var keyHelpLabel: String {
+    url?.host?.lowercased() == OwnAIConfig.googleHost
+      ? Words.ownAIGoogleKeyHelp : Words.ownAIKeyHelp
   }
 
   public var hasModelName: Bool {

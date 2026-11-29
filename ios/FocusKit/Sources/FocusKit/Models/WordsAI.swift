@@ -192,6 +192,9 @@ extension Words {
   public static let ownAIPresetOther = "Other"
   public static let ownAIKeyHelp = "How to get an OpenRouter key"
   public static let ownAIKeyHelpURL = "https://openrouter.ai/docs/api-reference/authentication"
+  /// Google's own page for creating a key (confirmed on its API key page, 2026-11-28).
+  public static let ownAIGoogleKeyHelp = "Open Google AI Studio to get a key"
+  public static let ownAIGoogleKeyHelpURL = "https://aistudio.google.com/apikey"
   public static let ownAIAddressHelp =
     "Paste the address your provider shows. You don't need to add the rest; the app fills it in."
   public static let ownAILabelNeeded = "Give it a short label so you can tell it apart."

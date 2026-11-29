@@ -120,11 +120,14 @@ public struct ChatEngine: Sendable {
 
     /// True when the text was stopped and the screen has been told.
     func blocked(_ text: String, whole: Bool = false) -> Bool {
+      // A snapshot that is still arriving is read only up to its last full sentence.
       if Safety.containsSignal(text, word: word) {
         continuation.yield(.trustedAdult)
         return true
       }
-      if AnswerGuard.looksFinished(text, length: context.length) {
+      if AnswerGuard.looksFinished(
+        text, length: context.length, skippingQuestions: true, partial: !whole)
+      {
         continuation.yield(.answerRefused)
         return true
       }

@@ -681,7 +681,7 @@ private struct ServiceEditor: View {
               .accessibilityLabel(Words.ownAIKey)
               .accessibilityIdentifier("own-ai-key")
             if let help = own.keyHelpURL(endpoint: endpoint) {
-              Link(Words.ownAIKeyHelp, destination: help)
+              Link(own.keyHelpLabel(endpoint: endpoint), destination: help)
                 .font(Theme.Typography.small)
                 .accessibilityIdentifier("own-ai-key-help")
             }

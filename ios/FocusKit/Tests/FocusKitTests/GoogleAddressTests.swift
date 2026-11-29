@@ -285,3 +285,20 @@ private let googleModel = "gemini-4-hydrogen"
     #expect(!line.lowercased().contains("credit"))
   }
 }
+
+@Suite struct KeyHelpTests {
+  @Test func googleAndOpenRouterGetAKeyHelpLinkAndOthersDoNot() {
+    let google = OwnAIConfig(
+      address: "https://generativelanguage.googleapis.com/v1beta/openai/", modelName: "m")
+    #expect(google.keyHelpURL?.absoluteString == "https://aistudio.google.com/apikey")
+    #expect(google.keyHelpLabel == Words.ownAIGoogleKeyHelp)
+    let router = OwnAIConfig(address: "https://openrouter.ai/api/v1", modelName: "m")
+    #expect(router.keyHelpURL != nil)
+    #expect(router.keyHelpLabel == Words.ownAIKeyHelp)
+    #expect(OwnAIConfig(address: "https://api.example.com/v1", modelName: "m").keyHelpURL == nil)
+    // A look-alike host gets no link.
+    let lookalike = OwnAIConfig(
+      address: "https://generativelanguage.googleapis.com.example.org/v1", modelName: "m")
+    #expect(lookalike.keyHelpURL == nil)
+  }
+}

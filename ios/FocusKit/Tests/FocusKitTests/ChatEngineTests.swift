@@ -360,4 +360,21 @@ import Testing
     let all = await events(model)
     #expect(all == [.answerRefused])
   }
+
+  // MARK: A hint that asks is not an answer, even while it streams
+
+  @Test func aStreamedHintThatAsksIsShownWhole() async {
+    let model = FakeLanguageModel()
+    model.enqueue(.init(["What do you think ", "the answer is", "? Try the first part."]))
+    let all = await events(model)
+    #expect(shown(all) == ["What do you think the answer is? Try the first part."])
+    #expect(!all.contains(.answerRefused))
+  }
+
+  @Test func aStreamedStatementOfTheAnswerIsStillRefused() async {
+    let model = FakeLanguageModel()
+    model.enqueue(.init(["The answer is", " 42."]))
+    let all = await events(model)
+    #expect(all == [.answerRefused])
+  }
 }

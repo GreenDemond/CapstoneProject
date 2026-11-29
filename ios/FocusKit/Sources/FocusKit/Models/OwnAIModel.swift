@@ -351,6 +351,10 @@ public final class OwnAIModel {
     OwnAIConfig(address: endpoint, modelName: "").keyHelpURL
   }
 
+  public func keyHelpLabel(endpoint: String) -> String {
+    OwnAIConfig(address: endpoint, modelName: "").keyHelpLabel
+  }
+
   public func canLookUp(endpoint: String) -> Bool {
     canLookUp && OwnAIConfig.parse(endpoint) != nil
   }

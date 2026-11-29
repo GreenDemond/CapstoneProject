@@ -44,6 +44,7 @@ import Testing
     ("Start with the question?", .question, .fallback(.notProcess)),
     ("What did you try?\"", .question, .fallback(.notProcess)),
     ("The answer is 42?", .question, .fallback(.notProcess)),
+    ("The answer is 42, right?", .askLine, .fallback(.notProcess)),
     ("What does \(longQuote) mean?", .question, .fallback(.notProcess)),
     (
       "What " + String(repeating: "a", count: 194) + "?", .question,
