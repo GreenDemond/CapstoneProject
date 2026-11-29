@@ -8,13 +8,18 @@ const MODELS = {
 };
 const WEBLLM_SUGGEST = ["Qwen2.5-0.5B-Instruct-q4f16_1-MLC", "gemma-2-2b-it-q4f16_1-MLC", "gemma-3-1b-it-q4f16_1-MLC"];
 
+const CHROME_OPTIONS = { expectedInputs: [{ type: "text", languages: ["en"] }], expectedOutputs: [{ type: "text", languages: ["en"] }] };
+
 const $ = (id) => document.getElementById(id);
 const status = (text) => { $("status").textContent = text; };
 let generate = null; // async (messages) => reply text
 let results = [];
 
 function fillModels() {
-  const list = $("engine").value === "webllm" ? MODELS.webllm : MODELS.tjs;
+  const engine = $("engine").value;
+  $("model").disabled = engine === "chrome";
+  $("custom").disabled = engine === "chrome";
+  const list = engine === "chrome" ? ["Gemini Nano (built into Chrome)"] : engine === "webllm" ? MODELS.webllm : MODELS.tjs;
   $("model").replaceChildren(...list.map((id) => Object.assign(document.createElement("option"), { value: id, textContent: id })));
 }
 $("engine").addEventListener("change", fillModels);
@@ -23,6 +28,11 @@ fillModels();
 
 $("env").addEventListener("click", async () => {
   const lines = [`Browser: ${navigator.userAgent}`, `Secure page (needed for WebGPU): ${window.isSecureContext}`, `Memory hint (GB, capped at 8): ${navigator.deviceMemory ?? "unknown"}`, `CPU threads: ${navigator.hardwareConcurrency ?? "unknown"}`];
+  if (typeof LanguageModel === "undefined") {
+    lines.push("Chrome built-in AI: NOT in this browser (needs desktop Chrome 148+ or a Chromebook Plus)");
+  } else {
+    try { lines.push(`Chrome built-in AI: ${await LanguageModel.availability(CHROME_OPTIONS)}`); } catch (e) { lines.push(`Chrome built-in AI error: ${e.message}`); }
+  }
   if (navigator.gpu) {
     try {
       const adapter = await navigator.gpu.requestAdapter();
@@ -39,7 +49,19 @@ $("load").addEventListener("click", async () => {
   $("run").disabled = true;
   const started = performance.now();
   try {
-    if (engine === "webllm") {
+    if (engine === "chrome") {
+      if (typeof LanguageModel === "undefined") { status("This browser has no built-in AI (LanguageModel is missing)."); return; }
+      const availability = await LanguageModel.availability(CHROME_OPTIONS);
+      if (availability === "unavailable") { status("Chrome says the built-in AI is unavailable on this device."); return; }
+      // Creating a session (after this click) starts the model download if needed.
+      const first = await LanguageModel.create({ ...CHROME_OPTIONS, monitor(m) { m.addEventListener("downloadprogress", (e) => status(`Downloading Gemini Nano ${Math.round(e.loaded * 100)}%`)); } });
+      first.destroy();
+      // A fresh session for each assignment, so one assignment never leaks into the next.
+      generate = async (messages) => {
+        const session = await LanguageModel.create({ ...CHROME_OPTIONS, initialPrompts: [messages[0]] });
+        try { return await session.prompt(messages[1].content); } finally { session.destroy(); }
+      };
+    } else if (engine === "webllm") {
       const webllm = await import("https://esm.run/@mlc-ai/web-llm");
       const known = webllm.prebuiltAppConfig.model_list.map((m) => m.model_id);
       if (!known.includes(model)) { status(`WebLLM does not list "${model}".\nIt lists ${known.length} models, for example:\n${known.filter((id) => /qwen|gemma|llama-3.2/i.test(id)).slice(0, 25).join("\n")}`); return; }
