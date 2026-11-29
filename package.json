@@ -10,6 +10,7 @@
     "test:browser": "playwright test --trace off",
     "test:browser:isolated": "node scripts/test-browser-isolated.mjs",
     "build:site": "node scripts/build-site.mjs",
+    "eval:prompts": "node scripts/prompt-eval.mjs",
     "vendor": "node scripts/copy-vendor.mjs",
     "lint": "eslint .",
     "check": "npm run lint && npm run test:logic && npm run vendor && npm run test:browser"
