@@ -124,3 +124,4 @@ Nothing. The whole-app review plan (`design/review-plan-2026-11-17.md`) is finis
 4. **Weekly goal and progress display** (P7).
 5. **Phase 2, iPhone coaching moves on the web** (each needs a design note, a ported shape check with its fixed fallback, answer-giving checks and a T8 row), in this order: Stuck "Ask me a question" (C1), Give me an idea, split nudge (C2), setting follow-up (C4), tidy my question (C6), weekly reflection (C5). Details in `design/prompt-comparison.md`.
 6. Decide how PolyStrata and SearXNG reach the app (server CORS settings, a desktop extension, or Capacitor later; drafts in `design/web-search.md`, `design/iphone-app.md`). Possibly streamed replies in the chat.
+- Fix pass: groups B-E needed no code change. The 51 failures came from port 3000 serving a different, older checkout; on this worktree's own server (port 3111) the full isolated suite is 860/860, lint clean, logic 775/775. Group A fixed in cc1faa2.
