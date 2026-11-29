@@ -1,5 +1,7 @@
 // Which screen is showing (design/review-plan-2026-11-17.md, step 12; moved out of js/app.js).
 // This file imports nothing from the screen files, so they can all import it without loops.
+import { stopVoice } from "../voice.js";
+
 const stepsScreen = document.getElementById("steps-screen");
 
 // One place decides which screen is showing. Home is the paste screen, plus the steps preview
@@ -40,6 +42,7 @@ export function setStepsPreviewOpen(open) {
 
 export function showScreen(name) {
   currentScreen = name;
+  stopVoice(); // leaving a screen stops the voice and the microphone (design/voice.md)
   if (name !== "home") {
     leaveHomeCallback?.();
   }

@@ -4,6 +4,7 @@ import { GOAL_KEYS, MAX_TEXT, emptyProfile, setGoals, addNote, deleteNote, notes
 import { loadProfileState, saveProfile } from "../storage.js";
 import { el, button, labelled, announce } from "../ui/dom.js";
 import { showScreen } from "../ui/screens.js";
+import { addMic } from "../voice.js";
 import { dayKey } from "../ui/helpers.js";
 
 const profileBody = document.getElementById("profile-body");
@@ -59,7 +60,9 @@ function renderProfile(draft = { goals: profile.goals, noteDraft: "" }) {
     const box = el("textarea", undefined, { id: `goal-${key}`, rows: "2", maxlength: String(MAX_TEXT), "aria-describedby": `hint-${key}` });
     box.value = draft.goals[key] ?? "";
     box.addEventListener("input", markDirty);
-    profileBody.append(...labelled(GOAL_LABELS[key], box, `goal-${key}`), el("p", GOAL_HINTS[key], { class: "hint", id: `hint-${key}` }));
+    profileBody.append(...labelled(GOAL_LABELS[key], box, `goal-${key}`));
+    addMic(box);
+    profileBody.append(el("p", GOAL_HINTS[key], { class: "hint", id: `hint-${key}` }));
   }
 
   profileBody.append(el("h3", "What got in the way?"));
@@ -69,6 +72,7 @@ function renderProfile(draft = { goals: profile.goals, noteDraft: "" }) {
   noteBox.value = draft.noteDraft ?? "";
   noteBox.addEventListener("input", markDirty); // a note typed alone must not be lost on Back
   profileBody.append(...labelled("Note", noteBox, "note-text"));
+  addMic(noteBox);
   profileBody.append(button("Add note", addNoteFromBox));
 
   const list = el("ul", undefined, { class: "notes" });

@@ -22,6 +22,7 @@ import { canAskQuestion, stuckFacts, fallbackLine, followUpFor, FOLLOW_UP_THINKI
 import { TRUSTED_ADULT_LINE } from "../logic/chat.js";
 import { openChatAboutStep, chatReady } from "./chat.js";
 import { TALK_ABOUT_BUTTON } from "../logic/chat-steps.js";
+import { addMic, readButton, stopVoice } from "../voice.js";
 
 let onClose = () => {}; // set by initWork: runs after the work screen closes
 let getAssignmentText = () => ""; // set by initWork: the pasted assignment text, kept with the steps for Talk
@@ -582,6 +583,7 @@ function renderRecall() {
   box.value = recallText;
   box.addEventListener("input", () => { recallText = box.value; });
   workBody.append(box);
+  addMic(box);
   if (recallNote) {
     workBody.append(el("p", recallNote, { class: "gentle", role: "status" }));
   }
@@ -628,6 +630,7 @@ function parkSection() {
     }
   });
   panel.append(input, button("Save thought", save));
+  addMic(input);
   if (parkNote) {
     panel.append(el("p", parkNote, { class: "hint", role: "status" }));
   }
@@ -675,6 +678,7 @@ function askSection(step) {
       fillTidy(tidyHolder);
     });
     wrap.append(box);
+    if (id !== "ask-on") addMic(box);
   }
   const tidyHolder = el("div", undefined, { class: "tidy" });
   fillTidy(tidyHolder);
@@ -798,6 +802,7 @@ function doneWhenSection(step) {
 // focusStep is true when the screen opens or the student's tap replaced the step view.
 // Other redraws (timer, countdown controls, step list) keep focus on the same button.
 function renderWork(focusStep = true) {
+  stopVoice(); // the voice and the microphone stop whenever the screen is drawn again (design/voice.md)
   const active = document.activeElement;
   const keepId = !focusStep && workBody.contains(active) ? active.id : "";
   const keepLabel = !focusStep && workBody.contains(active) && active.tagName === "BUTTON" ? active.textContent : null;
@@ -826,6 +831,8 @@ function renderWork(focusStep = true) {
   workBody.append(bar);
   const stepText = el("p", step.text, { class: "current-step", tabindex: "-1" });
   workBody.append(stepText);
+  const readThis = readButton(() => step.text);
+  if (readThis) workBody.append(readThis);
   if (step.doneWhen && !(mode === "steps" && doneWhenOpen)) {
     workBody.append(el("p", `${DONE_WHEN_LABEL} ${step.doneWhen}`, { class: "hint done-when" }));
   }

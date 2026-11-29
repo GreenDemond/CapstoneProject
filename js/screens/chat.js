@@ -20,6 +20,7 @@ import { guideFor, lengthFor } from "../logic/chat-settings.js";
 import { getAiSettings, openSettingsScreen, setChosenHelper } from "../settings.js";
 import { el, button } from "../ui/dom.js";
 import { showScreen } from "../ui/screens.js";
+import { addMic, stopVoice } from "../voice.js";
 import { where } from "../ui/helpers.js";
 
 const chatBody = document.getElementById("chat-body");
@@ -459,6 +460,7 @@ function buildChat() {
   const useHolder = el("div");
   chatBody.append(log, useHolder, input, actions, status);
   chatParts = { log, input, send, stop, status, carry, useHolder };
+  addMic(input);
 
   log.append(chatBubble("ai", OPENING_QUESTION));
   for (const item of chat.items) {
@@ -589,6 +591,7 @@ async function sendChat() {
   if (chatBusy || !chatParts) {
     return;
   }
+  stopVoice();
   const text = chatParts.input.value.trim();
   if (text === "") {
     return;

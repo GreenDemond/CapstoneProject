@@ -39,6 +39,7 @@ import { hasOtherReady } from "./logic/service-failure.js";
 import { renderTalkSettings } from "./chat-settings.js";
 import { renderMoveSection, resetHelpersFile, clearTypedPassphrases } from "./settings-helpers-file.js";
 import { renderDeviceAiSection } from "./device-ai-settings.js";
+import { renderVoiceSection } from "./voice-settings.js";
 
 let aiSettings = loadAiSettings();
 const listeners = [];
@@ -166,6 +167,9 @@ async function renderList(message = "", focusSelector = null) {
   const deviceSection = el("div", { id: "device-ai", class: "device-ai" });
   root.append(deviceSection);
   renderDeviceAiSection(deviceSection, notify);
+  const voiceSection = el("div", { id: "voice-settings", class: "voice-settings" });
+  root.append(voiceSection);
+  renderVoiceSection(voiceSection);
 
   const inUse = inUseHelper(aiSettings.services, aiSettings.chosenId);
   const cards = el("ul", { class: "helper-cards" });
