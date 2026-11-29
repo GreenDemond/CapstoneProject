@@ -1182,3 +1182,30 @@ body.has-tabs input, body.has-tabs textarea, body.has-tabs select, body.has-tabs
 .voice-explain {
   margin: 0.25rem 0;
 }
+
+/* Rating an AI line: three equal small buttons, then "Thanks." (design/memory-3-feedback.md). */
+.feedback {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.25rem 0;
+}
+.feedback button {
+  min-width: 4.5rem;
+}
+.feedback-thanks {
+  margin: 0;
+}
+.ai-told {
+  margin: 0.4rem 0;
+  font-size: 0.9em;
+}
+.ai-told summary {
+  cursor: pointer;
+}
+.ai-told ul {
+  margin: 0.25rem 0;
+  padding-left: 1.2rem;
+  overflow-wrap: anywhere;
+}

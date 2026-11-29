@@ -2,6 +2,7 @@
 // Nothing is shared, and nothing is judged.
 import { GOAL_KEYS, MAX_TEXT, emptyProfile, setGoals, addNote, deleteNote, notesNewestFirst } from "../logic/profile.js";
 import { loadProfileState, saveProfile } from "../storage.js";
+import { syncNotes } from "../learner.js";
 import { el, button, labelled, announce } from "../ui/dom.js";
 import { showScreen } from "../ui/screens.js";
 import { addMic } from "../voice.js";
@@ -131,6 +132,7 @@ function saveAll() {
   const { goals, noteDraft } = typedValues();
   profile = setGoals(profile, goals);
   const saved = saveProfile(profile);
+  if (saved) syncNotes(); // the record's note lines follow the saved notes
   // A note still in the box is not part of the save: say so, and keep warning on Back.
   const noteWaiting = noteDraft.trim() !== "";
   dirty = !saved || noteWaiting;
@@ -147,6 +149,7 @@ function clearEverything() {
   profile = emptyProfile();
   clearAsked = false;
   const saved = saveProfile(profile);
+  if (saved) syncNotes();
   dirty = false;
   if (saved) loadStatus = "ok";
   saveMessage = saved ? "Your profile is cleared." : "Couldn't save in this browser.";
@@ -174,6 +177,7 @@ function backFromProfile() {
   openProfile.focus();
 }
 export function initProfile() {
+  syncNotes(); // notes saved before the record existed get their lines
   openProfile.addEventListener("click", openProfileScreen);
 }
 
@@ -187,6 +191,7 @@ export function deleteProfileNote(id) {
   const before = profile;
   profile = deleteNote(profile, id);
   if (saveProfile(profile)) {
+    syncNotes();
     return true;
   }
   profile = before;

@@ -15,7 +15,14 @@ import { TRUSTED_ADULT_LINE } from "../logic/chat.js";
 import { coachHelper, runCoachMove } from "../coach-ai.js";
 import {
   loadMoments, saveMoments, loadHelps, saveHelps, loadParked, saveParked, loadRecall, saveRecall, loadCourses, saveCourses, loadBlockAnswers, saveBlockAnswers, loadReflections, saveReflections, deleteRemembered, loadIntake, saveIntake, loadShowGoal, saveShowGoal, loadSendGoal, saveSendGoal, loadProfileState,
+  loadLearner, saveLearner,
 } from "../storage.js";
+import { syncNotes, clearAllRatings } from "../learner.js";
+import { deleteEntry, isNoteLine } from "../logic/learner-record.js";
+import { ratingCounts } from "../logic/feedback.js";
+import {
+  REMEMBERED_INTRO, WROTE, CHOSE, NOTED, RECORD_GROUPS, RATINGS_HEADING, RATINGS_NOTE, CLEAR_RATINGS, CLEAR_RATINGS_ASK, CLEAR_RATINGS_YES, CLEAR_RATINGS_NO, ratingLine, recordLineWho,
+} from "../logic/remembered.js";
 import { profileNotes, deleteProfileNote } from "./profile.js";
 import { el, button, announce } from "../ui/dom.js";
 import { showScreen } from "../ui/screens.js";
@@ -26,6 +33,7 @@ const openButton = document.getElementById("open-looking");
 
 let view = "overview"; // "overview" or "remembers"
 let confirmAll = false;
+let confirmRatings = false;
 let statusText = "";
 let reflectHelped = ""; // the two weekly answers being typed (memory only until Done)
 let reflectTry = "";
@@ -38,7 +46,7 @@ let reflectAbort = null;
 let dataChanged = null; // set by app.js: lets the home screen redraw its list of set-aside thoughts
 
 function readAll() {
-  return { moments: loadMoments(), helps: loadHelps(), parked: loadParked(), recall: loadRecall(), courses: loadCourses(), blocks: loadBlockAnswers(), reflections: loadReflections(), intake: loadIntake() };
+  return { moments: loadMoments(), helps: loadHelps(), parked: loadParked(), recall: loadRecall(), courses: loadCourses(), blocks: loadBlockAnswers(), reflections: loadReflections(), intake: loadIntake(), learner: loadLearner() };
 }
 
 function lineList(lines) {
@@ -210,7 +218,7 @@ function cancelReflection() {
 }
 
 // A group of saved lines. Each line has its own Delete.
-function group(title, items, makeText, onDelete) {
+function group(title, items, makeText, onDelete, who = "") {
   if (items.length === 0) {
     return;
   }
@@ -220,6 +228,8 @@ function group(title, items, makeText, onDelete) {
     const li = el("li");
     li.append(el("span", makeText(item)), " ");
     const text = makeText(item);
+    const label = typeof who === "function" ? who(item) : who;
+    if (label !== "") li.append(el("span", label, { class: "who hint" }), " ");
     const remove = button("Delete", () => onDelete(item), "small");
     remove.setAttribute("aria-label", `Delete: ${text.length > 40 ? `${text.slice(0, 40)}...` : text}`);
     li.append(remove);
@@ -244,30 +254,53 @@ function afterDelete(saved) {
 function renderRemembers() {
   body.replaceChildren();
   heading.textContent = "What the app remembers";
+  syncNotes(); // the record's note lines follow the saved notes before they are listed
   const data = readAll();
+  const ratings = ratingCounts(data.learner);
+  // Lines of the record that the groups below do not already show as notes.
+  const recordLines = data.learner.entries.filter((line) => line.kind !== "feedback" && !isNoteLine(line));
   const notes = profileNotes();
   body.append(button("Back to What I did", () => show("overview")));
-  const intro = el("p", "This is everything the app has saved about you, on this device only. Delete anything you like.", { class: "hint", id: "remembers-intro", tabindex: "-1" });
+  const intro = el("p", REMEMBERED_INTRO, { class: "hint", id: "remembers-intro", tabindex: "-1" });
   body.append(intro);
   const status = el("p", undefined, { class: "message", role: "status", id: "looking-status" });
   body.append(status);
   announce(status, statusText);
 
-  const empty = data.parked.length + data.recall.length + data.helps.length + data.moments.length + data.courses.length + data.blocks.length + data.reflections.length + (data.intake ? 1 : 0) + notes.length === 0;
+  const empty = data.parked.length + data.recall.length + data.helps.length + data.moments.length + data.courses.length + data.blocks.length + data.reflections.length + (data.intake ? 1 : 0) + notes.length + recordLines.length + ratings.length === 0;
   if (empty) {
     body.append(el("p", "Nothing yet. As you use the app, the things you save will show up here.", { class: "hint" }));
   }
 
-  group("Thoughts I parked", data.parked, (p) => withDate(p.text, p.date), (p) => afterDelete(saveParked(removeItem(data.parked, p.id))));
-  group("What I wrote after reading or studying", data.recall, (r) => withDate(r.answer, r.date), (r) => afterDelete(saveRecall(removeItem(data.recall, r.id))));
-  group("Did that help?", data.helps, (h) => withDate(helpLine(h), h.date), (h) => afterDelete(saveHelps(removeById(data.helps, h.id))));
-  group(COURSE_HEADING, data.courses, (c) => withDate(courseLine(c), c.on), (c) => afterDelete(saveCourses(removeCourse(data.courses, c.label))));
+  group("Thoughts I parked", data.parked, (p) => withDate(p.text, p.date), (p) => afterDelete(saveParked(removeItem(data.parked, p.id))), WROTE);
+  group("What I wrote after reading or studying", data.recall, (r) => withDate(r.answer, r.date), (r) => afterDelete(saveRecall(removeItem(data.recall, r.id))), WROTE);
+  group("Did that help?", data.helps, (h) => withDate(helpLine(h), h.date), (h) => afterDelete(saveHelps(removeById(data.helps, h.id))), NOTED);
+  group(COURSE_HEADING, data.courses, (c) => withDate(courseLine(c), c.on), (c) => afterDelete(saveCourses(removeCourse(data.courses, c.label))), NOTED);
   // Each answer is deleted by its place in the list, because two answers can read the same.
   const blockRows = data.blocks.map((answer, index) => ({ ...answer, index }));
-  group(BLOCK_ANSWERS_HEADING, blockRows, (b) => withDate(blockAnswerLine(b), b.on), (b) => afterDelete(saveBlockAnswers(removeBlockAnswerAt(data.blocks, b.index))));
-  group(INTAKE_HEADING, data.intake ? cardLines(data.intake) : [], (l) => `${l.label}: ${l.value}`, (l) => afterDelete(saveIntake(removeIntakeAnswer(data.intake, l.id))));
-  group(REFLECT_HEADING_SAVED, data.reflections, (r) => withDate(reflectionLine(r), r.date), (r) => afterDelete(saveReflections(removeReflection(data.reflections, r.id))));
-  group("Notes from My profile", notes, (n) => n.text, (n) => afterDelete(deleteProfileNote(n.id)));
+  group(BLOCK_ANSWERS_HEADING, blockRows, (b) => withDate(blockAnswerLine(b), b.on), (b) => afterDelete(saveBlockAnswers(removeBlockAnswerAt(data.blocks, b.index))), NOTED);
+  group(INTAKE_HEADING, data.intake ? cardLines(data.intake) : [], (l) => `${l.label}: ${l.value}`, (l) => afterDelete(saveIntake(removeIntakeAnswer(data.intake, l.id))), CHOSE);
+  group(REFLECT_HEADING_SAVED, data.reflections, (r) => withDate(reflectionLine(r), r.date), (r) => afterDelete(saveReflections(removeReflection(data.reflections, r.id))), WROTE);
+  group("Notes from My profile", notes, (n) => n.text, (n) => afterDelete(deleteProfileNote(n.id)), WROTE);
+  // Any other line the record holds, so nothing the app keeps is out of view. Deleting remembers the id.
+  for (const [kind, title] of RECORD_GROUPS) {
+    const lines = recordLines.filter((line) => line.kind === kind).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+    group(title, lines, (line) => withDate(line.text, line.date), (line) => afterDelete(saveLearner(deleteEntry(loadLearner(), line.id))), (line) => recordLineWho(line));
+  }
+  if (ratings.length > 0) {
+    body.append(el("h4", RATINGS_HEADING));
+    const list = el("ul", undefined, { class: "looking-list" });
+    for (const count of ratings) list.append(el("li", ratingLine(count)));
+    body.append(list);
+    body.append(el("p", RATINGS_NOTE, { class: "hint" }));
+    if (confirmRatings) {
+      body.append(el("p", CLEAR_RATINGS_ASK));
+      body.append(button(CLEAR_RATINGS_YES, () => { confirmRatings = false; afterDelete(clearAllRatings()); }));
+      body.append(button(CLEAR_RATINGS_NO, () => { confirmRatings = false; renderRemembers(); focusIntro(); }));
+    } else {
+      body.append(button(CLEAR_RATINGS, () => { confirmRatings = true; statusText = ""; renderRemembers(); }));
+    }
+  }
 
   if (data.moments.length > 0) {
     body.append(el("h4", "Steps I finished"));
@@ -315,6 +348,7 @@ function deleteEverything() {
 function show(next) {
   view = next;
   confirmAll = false;
+  confirmRatings = false;
   statusText = "";
   render();
   heading.focus();
@@ -341,6 +375,7 @@ function openLooking() {
   reflectFromAi = false;
   view = "overview";
   confirmAll = false;
+  confirmRatings = false;
   statusText = "";
   showScreen("looking");
   render();
@@ -351,6 +386,7 @@ function openLooking() {
 export function openRemembers() {
   view = "remembers";
   confirmAll = false;
+  confirmRatings = false;
   statusText = "";
   showScreen("looking");
   render();
