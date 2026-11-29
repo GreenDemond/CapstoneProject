@@ -22,7 +22,33 @@ function fillModels() {
   const list = engine === "chrome" ? ["Gemini Nano (built into Chrome)"] : engine === "webllm" ? MODELS.webllm : MODELS.tjs;
   $("model").replaceChildren(...list.map((id) => Object.assign(document.createElement("option"), { value: id, textContent: id })));
 }
-$("engine").addEventListener("change", fillModels);
+$("engine").addEventListener("change", () => { fillModels(); const e = $("engine").value; if (e === "webllm") inventoryWebllm(); else if (e.startsWith("tjs")) inventoryHub(); });
+
+// Transformers.js has no built-in list, so ask Hugging Face for the most downloaded small chat models in ONNX form.
+async function inventoryHub() {
+  status("Asking Hugging Face for ONNX chat models...");
+  try {
+    const url = "https://huggingface.co/api/models?author=onnx-community&pipeline_tag=text-generation&sort=downloads&direction=-1&limit=60&search=instruct";
+    const found = (await (await fetch(url)).json()).map((m) => m.id);
+    const small = found.filter((id) => /(0\.5b|0\.6b|1b|1\.5b|1\.7b|2b|270m|135m|360m)/i.test(id));
+    const list = small.length > 0 ? small : found;
+    $("model").replaceChildren(...list.map((id) => Object.assign(document.createElement("option"), { value: id, textContent: id })));
+    status(`Found ${list.length} small ONNX chat models. Pick one, then press "Load model". Sizes are on each model's Hugging Face page.`);
+  } catch (e) { status(`Could not get the list (the built-in short list stays): ${e.message || e}`); }
+}
+
+// Fills the model list from what WebLLM itself says it can run, smallest first (needs the internet for the library).
+async function inventoryWebllm() {
+  status("Asking WebLLM which models it has...");
+  try {
+    const webllm = await import("https://esm.run/@mlc-ai/web-llm");
+    const list = webllm.prebuiltAppConfig.model_list
+      .filter((m) => !/embed|snowflake/i.test(m.model_id))
+      .sort((a, b) => (a.vram_required_MB || 0) - (b.vram_required_MB || 0));
+    $("model").replaceChildren(...list.map((m) => Object.assign(document.createElement("option"), { value: m.model_id, textContent: `${m.model_id}  (needs about ${Math.round(m.vram_required_MB || 0)} MB of GPU memory)` })));
+    status(`WebLLM lists ${list.length} models, smallest first. Pick one, then press "Load model".`);
+  } catch (e) { status(`Could not get the WebLLM list: ${e.message || e}`); }
+}
 MODELS.webllm = WEBLLM_SUGGEST;
 fillModels();
 
