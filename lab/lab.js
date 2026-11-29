@@ -31,7 +31,8 @@ async function inventoryHub() {
     const url = "https://huggingface.co/api/models?author=onnx-community&pipeline_tag=text-generation&sort=downloads&direction=-1&limit=60&search=instruct";
     const found = (await (await fetch(url)).json()).map((m) => m.id);
     const small = found.filter((id) => /(0\.5b|0\.6b|1b|1\.5b|1\.7b|2b|270m|135m|360m)/i.test(id));
-    const list = small.length > 0 ? small : found;
+    const first = "onnx-community/Qwen2.5-0.5B-Instruct"; // the chosen default: always first
+    const list = [first, ...(small.length > 0 ? small : found).filter((id) => id !== first)];
     $("model").replaceChildren(...list.map((id) => Object.assign(document.createElement("option"), { value: id, textContent: id })));
     status(`Found ${list.length} small ONNX chat models. Pick one, then press "Load model". Sizes are on each model's Hugging Face page.`);
   } catch (e) { status(`Could not get the list (the built-in short list stays): ${e.message || e}`); }
@@ -46,6 +47,8 @@ async function inventoryWebllm() {
       .filter((m) => !/embed|snowflake/i.test(m.model_id))
       .sort((a, b) => (a.vram_required_MB || 0) - (b.vram_required_MB || 0));
     $("model").replaceChildren(...list.map((m) => Object.assign(document.createElement("option"), { value: m.model_id, textContent: `${m.model_id}  (needs about ${Math.round(m.vram_required_MB || 0)} MB of GPU memory)` })));
+    const wanted = $("model").querySelector('option[value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC"]');
+    if (wanted) wanted.selected = true;
     status(`WebLLM lists ${list.length} models, smallest first. Pick one, then press "Load model".`);
   } catch (e) { status(`Could not get the WebLLM list: ${e.message || e}`); }
 }
