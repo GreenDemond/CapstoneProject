@@ -117,6 +117,10 @@ public final class AppModel {
         context: SelectorContext(moveKey: "stepCoach", course: course), record: self.learner,
         content: self.content)
     }
+    self.planner.courseSteps = { [weak self] course in
+      guard let self else { return [] }
+      return CourseSteps.latest(forClass: course, in: self.learner)
+    }
     self.talk.currentAIId = { [weak self] in self?.ownAI.chosenId }
     self.talk.ownServiceUsesHttp = { [weak self] in
       self?.ownAI.chosen?.config.needsUnencryptedWarning == true

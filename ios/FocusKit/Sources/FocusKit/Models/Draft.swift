@@ -45,12 +45,15 @@ public struct Draft: Storable {
   /// True when any step came from Suggest some, the starter steps, an idea or a chat. False when
   /// the student wrote every step with I'll say my steps.
   public var suggested: Bool
+  /// The class whose steps from last time were used to start these steps (COURSE1). Only for the
+  /// editor's label. Cleared whenever steps are made another way.
+  public var reusedFromClass: String?
 
   public init(
     stage: DraftStage = .assignment, text: String = "", kindId: String = "other",
     stepCount: Int = 5, steps: [DraftStep] = [], nextId: Int = 0, nudgeDismissed: [Int] = [],
     truncated: Bool = false, fromAI: Bool = false, course: String? = nil, aiClass: String? = nil,
-    plannedOn: Date? = nil, suggested: Bool = false
+    plannedOn: Date? = nil, suggested: Bool = false, reusedFromClass: String? = nil
   ) {
     self.stage = stage
     self.text = text
@@ -65,11 +68,12 @@ public struct Draft: Storable {
     self.aiClass = aiClass
     self.plannedOn = plannedOn
     self.suggested = suggested
+    self.reusedFromClass = reusedFromClass
   }
 
   private enum CodingKeys: String, CodingKey {
     case stage, text, kindId, stepCount, steps, nextId, nudgeDismissed, truncated, fromAI, course,
-      aiClass, plannedOn, suggested
+      aiClass, plannedOn, suggested, reusedFromClass
   }
 
   public init(from decoder: Decoder) throws {
@@ -88,6 +92,7 @@ public struct Draft: Storable {
     aiClass = try? values.decodeIfPresent(String.self, forKey: .aiClass)
     plannedOn = (try? values.decodeIfPresent(Date.self, forKey: .plannedOn)) ?? nil
     suggested = (try? values.decodeIfPresent(Bool.self, forKey: .suggested)) ?? false
+    reusedFromClass = (try? values.decodeIfPresent(String.self, forKey: .reusedFromClass)) ?? nil
   }
 
   public static let empty = Draft()

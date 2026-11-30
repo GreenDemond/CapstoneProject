@@ -37,6 +37,9 @@ public final class PlannerModel {
   /// The record lines the step coach may start from for a class (C9). Set by the app, which holds
   /// the record and has already dropped anything the student deleted.
   public var recordLines: (String?) -> [LearnerRecord.Entry] = { _ in [] }
+  /// The steps kept from an earlier assignment for a class (COURSE1), read straight from the
+  /// record, not through the AI's selector. Set by the app.
+  public var courseSteps: (String) -> [String] = { _ in [] }
   /// The student's own words about how they work, already gated by the switch (HOW1). Set by the
   /// app. Used for step suggestions and ideas only, never for Check my steps.
   public var aboutWork: () -> String = { "" }
@@ -70,6 +73,7 @@ public final class PlannerModel {
   /// Back to an empty planner without saving anything (after Delete everything).
   public func reset() {
     draft = .empty
+    kindPicked = false
     forgetNudges()
     saveNote = nil
     aiNote = nil
@@ -99,14 +103,87 @@ public final class PlannerModel {
 
   public func setKind(_ id: String) {
     guard content.kinds.contains(where: { $0.id == id }) else { return }
+    kindPicked = true
     draft.kindId = id
     persist()
   }
+
+  // MARK: Suggestions from the pasted text, no AI (HEUR1)
+
+  /// True once the student has picked a kind in this run (a chip or Use this). Memory only: after
+  /// a relaunch with the kind still "Something else", the suggestion may show again.
+  public private(set) var kindPicked = false
+  @ObservationIgnored private var heuristicCache: (text: String, kind: String?, lines: [String])?
+
+  private func heuristics() -> (kind: String?, lines: [String]) {
+    let text = PastedText.clean(draft.text)
+    if let cached = heuristicCache, cached.text == text { return (cached.kind, cached.lines) }
+    let kind = Heuristics.suggestKind(text)
+    let lines = Heuristics.findRequirements(text)
+    heuristicCache = (text, kind, lines)
+    return (kind, lines)
+  }
+
+  /// The kind the pasted text clearly points at, only while the kind is still "Something else", the
+  /// student has not picked one, and the suggestion is one of ours. Nothing is picked for them.
+  public var lookedLikeKindId: String? {
+    guard draft.stage == .assignment, !kindPicked, draft.kindId == "other",
+      let kind = heuristics().kind, kind != "other",
+      content.kinds.contains(where: { $0.id == kind })
+    else { return nil }
+    return kind
+  }
+
+  /// The label for `lookedLikeKindId`, as the kind chips show it.
+  public var lookedLikeLabel: String? {
+    lookedLikeKindId.flatMap { id in content.kinds.first { $0.id == id }?.label }
+  }
+
+  /// "Use this" on the Looks like line.
+  public func useLookedLikeKind() {
+    if let id = lookedLikeKindId { setKind(id) }
+  }
+
+  /// Lines from the pasted text that say what the finished work must have, copied exactly. At most
+  /// six. Empty when there are none. Not saved.
+  public var requirementLines: [String] { heuristics().lines }
 
   public func setStepCount(_ count: Int) {
     guard Self.stepCounts.contains(count) else { return }
     draft.stepCount = count
     persist()
+  }
+
+  /// The steps from last time for the class typed on the assignment screen. Empty when there is no
+  /// class, no earlier line for it, or the student deleted the line.
+  public var lastTimeSteps: [String] {
+    guard draft.stage == .assignment, let course = draft.course else { return [] }
+    return courseSteps(course)
+  }
+
+  /// "Use my <class> steps from last time": opens the editor with them to change. Does nothing
+  /// when there are none, or from any screen but the assignment screen.
+  @discardableResult
+  public func useLastTimeSteps() -> Bool {
+    let texts = lastTimeSteps
+    guard !texts.isEmpty, let course = draft.course else { return false }
+    let limit = content.limits.stepLength
+    let chosen = texts.map { Text.trimmed(Text.cut($0, to: limit)) }.filter { !$0.isEmpty }
+      .prefix(content.limits.savedSteps)
+    guard !chosen.isEmpty else { return false }
+    draft.steps = []
+    draft.nextId = 0
+    draft.nudgeDismissed = []
+    forgetNudges()
+    for text in chosen { append(text) }
+    draft.fromAI = false
+    draft.aiClass = nil
+    // The student did not write these this time, so What I did counts them as suggested.
+    draft.suggested = true
+    draft.reusedFromClass = course
+    draft.stage = .editor
+    persist()
+    return true
   }
 
   public var hasAssignmentText: Bool {
@@ -121,7 +198,8 @@ public final class PlannerModel {
       return false
     }
     let all = StarterSteps.steps(
-      for: draft.kindId, pastedText: PastedText.clean(draft.text), in: content)
+      for: draft.kindId, pastedText: PastedText.clean(draft.text), in: content,
+      chunkCount: draft.stepCount)
     let chosen = all.prefix(draft.stepCount)
     draft.steps = []
     draft.nextId = 0
@@ -129,6 +207,7 @@ public final class PlannerModel {
     forgetNudges()
     draft.fromAI = false
     draft.aiClass = nil
+    draft.reusedFromClass = nil
     draft.suggested = true
     for text in chosen { append(text) }
     draft.stage = .editor
@@ -241,6 +320,7 @@ public final class PlannerModel {
     if let kindId, content.kinds.contains(where: { $0.id == kindId }) { draft.kindId = kindId }
     draft.fromAI = true
     draft.aiClass = nil
+    draft.reusedFromClass = nil
     draft.suggested = true
     draft.stage = .editor
     persist()
@@ -261,6 +341,7 @@ public final class PlannerModel {
     draft.fromAI = false
     draft.aiClass = nil
     draft.suggested = false
+    draft.reusedFromClass = nil
     idea = nil
     draft.stage = .saying
     showEmptyNote = false
@@ -576,6 +657,7 @@ public final class PlannerModel {
       return false
     }
     draft = .empty
+    kindPicked = false
     forgetNudges()
     persist()
     onStart(saved)

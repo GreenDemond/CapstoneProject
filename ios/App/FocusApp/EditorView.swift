@@ -8,6 +8,8 @@ struct EditorView: View {
   @State private var reordering = false
   /// The step tips start collapsed every time the editor opens. Not saved.
   @State private var tipsOpen = false
+  /// The "What your assignment says" card starts collapsed every time. Not saved.
+  @State private var linesOpen = false
 
   var body: some View {
     List {
@@ -16,11 +18,15 @@ struct EditorView: View {
           Text(
             planner.draft.fromAI
               ? (planner.draft.aiClass.map(Words.aiSuggestedFromClass) ?? Words.aiSuggestedLabel)
-              : Words.suggestedBy
+              : (planner.draft.reusedFromClass != nil
+                ? Words.fromLastTimeLabel : Words.suggestedBy)
           )
           .font(Theme.Typography.small)
           .foregroundStyle(Theme.Palette.quiet)
-          .accessibilityIdentifier(planner.draft.fromAI ? "ai-label" : "starter-label")
+          .accessibilityIdentifier(
+            planner.draft.fromAI
+              ? "ai-label"
+              : (planner.draft.reusedFromClass != nil ? "last-time-label" : "starter-label"))
           if let note = planner.aiNote {
             Text(verbatim: note).font(Theme.Typography.small).foregroundStyle(Theme.Palette.quiet)
           }
@@ -93,6 +99,34 @@ struct EditorView: View {
         }
       }
       .listRowBackground(Color.clear)
+      if !planner.requirementLines.isEmpty {
+        Section {
+          Button {
+            linesOpen.toggle()
+          } label: {
+            HStack {
+              Text(Words.yourAssignmentSays(planner.requirementLines.count))
+                .font(Theme.Typography.body)
+              Spacer()
+              Image(systemName: linesOpen ? "chevron.up" : "chevron.down")
+                .accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+          }
+          .buttonStyle(LinkButtonStyle())
+          .accessibilityValue(linesOpen ? "expanded" : "collapsed")
+          .accessibilityIdentifier("assignment-says-toggle")
+          if linesOpen {
+            Text(Words.copiedFromPaste).font(Theme.Typography.small)
+              .foregroundStyle(Theme.Palette.quiet)
+            ForEach(planner.requirementLines, id: \.self) { line in
+              Text(verbatim: line).font(Theme.Typography.body)
+                .accessibilityIdentifier("assignment-says-line")
+            }
+          }
+        }
+        .listRowBackground(Theme.Palette.card)
+      }
       if planner.canCheckRequirements || planner.checkingRequirements
         || planner.requirementsResult != nil
       {

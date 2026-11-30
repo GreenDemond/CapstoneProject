@@ -22,12 +22,20 @@ public enum StarterSteps {
 
   /// The full list, in order: items from the pasted text, then the starter steps for the kind
   /// that are not already there. An unknown kind uses "other". The screen shows some at first.
-  public static func steps(for kindId: String, pastedText: String, in content: Content) -> [String]
-  {
+  /// `chunkCount`, when given, adds steps such as "Do problems 1 to 2" for one clear range of
+  /// numbered questions, but only when the text has no list of its own. Nil adds none.
+  public static func steps(
+    for kindId: String, pastedText: String, in content: Content, chunkCount: Int? = nil
+  ) -> [String] {
     let kind =
       content.kinds.first { $0.id == kindId }
       ?? content.kinds.first { $0.id == "other" }
     var result = listItems(in: pastedText, stepLength: content.limits.stepLength)
+    if result.isEmpty, let chunkCount,
+      let chunks = Heuristics.chunkQuestionSteps(pastedText, stepCount: chunkCount)
+    {
+      result = chunks.map { Text.cut($0, to: content.limits.stepLength) }
+    }
     for starter in kind?.starterSteps ?? [] where !result.contains(starter) {
       result.append(starter)
     }
