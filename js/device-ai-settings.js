@@ -1,6 +1,6 @@
 // The "AI on this device" part of Settings (design/on-device-ai.md). Off until the student turns it on.
 // All text is set with textContent.
-import { loadDeviceAi, saveDeviceAi, saveDevicePicked } from "./storage.js";
+import { loadDeviceAi, saveDeviceAi, saveDevicePicked, saveDeviceTalk } from "./storage.js";
 import { engineLine } from "./logic/device-ai.js";
 import { detectEngine, prepareEngine, removeDownload, lastStartProblem } from "./device-ai-engine.js";
 
@@ -23,7 +23,7 @@ function makeButton(text, id, onClick) {
 export async function renderDeviceAiSection(container, changed = () => {}) {
   container.replaceChildren(
     make("h3", "AI on this device", { id: "device-ai-heading" }),
-    make("p", "Optional. It runs inside this browser, and your words stay on this device.", { class: "hint" }),
+    make("p", "Optional. It runs inside this browser, and your words stay on this device. It can suggest steps and chat in Talk.", { class: "hint" }),
     make("p", "Checking this device\u2026", { id: "device-ai-line", class: "hint" }),
   );
   const engine = await detectEngine();
@@ -59,7 +59,8 @@ export async function renderDeviceAiSection(container, changed = () => {}) {
     busy = false;
     if (ready) {
       saveDeviceAi(true);
-      saveDevicePicked(true); // just turned on, so Suggest some to start uses it; the paste screen menu can switch back
+      saveDevicePicked(true); // just turned on, so Suggest some to start and Talk use it; their menus can switch back
+      saveDeviceTalk(true);
       changed();
       draw("Ready. Suggest some to start can use it.");
     } else {

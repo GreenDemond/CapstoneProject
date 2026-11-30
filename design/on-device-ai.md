@@ -57,3 +57,23 @@ Parent: "how can i have the browser ai as an option along side ai helpers". Befo
 - The status line says "Using: the AI on this device" or "Using: <helper>"; the tick box and privacy line follow the pick.
 - With no AI helper, it works as before (the device is used, no menu).
 
+## Talk (2026-11-29)
+Parent: "can we make chat also work with the ai on the devie", then "can you build it", after being told the risks (a 1B model answers homework more often; it may not send the safety word; replies are slower).
+
+What the student sees:
+1. When the AI on this device is on, Talk's **Which AI helper?** menu lists **AI on this device**. With no AI helper, Talk uses it without a menu choice. Turning it on in Settings picks it for Talk too; the menu switches back.
+2. The line under the title says: "Your chats are saved on this device only. The AI runs inside this browser, so your messages stay on this device. Replies come from an AI, not a person."
+3. Sending, saved chats, New chat, My chats, Clear, "Talking about your assignment" and "Talking about: <step>" work as with a helper. While it thinks: "Asking the AI on this device..." (and a percentage while it loads). No Search the web.
+4. **Talk about this step** on the Stuck view also works with only the AI on this device.
+
+How it works (`js/logic/device-ai.js`, `askDeviceChat` in `js/device-ai-engine.js`, `sendOnDevice` in `js/screens/chat.js`):
+- Its own short prompt (`DEVICE_CHAT_RULES`): one to three sentences ending in a question, hints only, two worked examples, the safety word line. Then the kind, and the assignment (800 characters), the step and About how I work when they apply, each quoted as information only.
+- At most the 6 newest messages and 2,400 characters, starting with the student's. At most 160 tokens of reply.
+- Every reply goes through the same checks as Talk with a helper (`readChatReply`: answer guard, About how I work echo, the safety word in any spelling), plus a loop check: a sentence said three times gives "The AI on this device repeated itself. Try asking another way." and the words go back in the box.
+- Chrome's AI gets the chat as the session's opening prompts and the last message as the prompt; a fresh session each time.
+- The Talk pick is stored apart from the paste screen's (`deviceAiTalk: { use: true }`, only true stored).
+
+Data: nothing leaves the device. Chats are saved as before.
+
+Risks the parent accepted, still to check by hand (`tests/manual-checks.md`): answer-giving with a 1B model (the guard catches finished-looking text, not every short direct answer); the distress check depends on the model sending its safety word; speed on phones. Not run on a real model in the app yet.
+

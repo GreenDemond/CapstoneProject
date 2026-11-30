@@ -565,6 +565,23 @@ export function saveDevicePicked(picked, storage = defaultStorage()) {
   return saveSection("deviceAiPick", picked === true ? { use: true } : null, storage);
 }
 
+// The same choice for Talk, kept apart, so a student can chat with a helper and get steps on the device, or the
+// other way round. Only true is stored.
+export function loadDeviceTalk(storage = defaultStorage()) {
+  if (!storage) {
+    return false;
+  }
+  try {
+    return readSection(storage, "deviceAiTalk")?.use === true;
+  } catch {
+    return false;
+  }
+}
+
+export function saveDeviceTalk(picked, storage = defaultStorage()) {
+  return saveSection("deviceAiTalk", picked === true ? { use: true } : null, storage);
+}
+
 // Voice (design/voice.md): the Read aloud and Talk switches, the voice, the speed, and whether the privacy line was shown.
 // Never audio and never the words. All off when nothing is saved. Not part of a saved copy: it belongs to this browser.
 export function loadVoice(storage = defaultStorage()) {

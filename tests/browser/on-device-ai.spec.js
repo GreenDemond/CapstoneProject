@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { openSettings, standIn, addOther } from "./helpers/ai.js";
+import { openScreen } from "./helpers/nav.js";
 
 // AI on this device (design/on-device-ai.md). The test browser has no WebGPU and no Chrome built-in AI, so the
 // Chrome path uses a stand-in LanguageModel added before the page loads. No model is downloaded.
@@ -185,4 +186,95 @@ test("alongside an AI helper: the menu offers the AI on this device, picks it af
   // And back to the device.
   await page.getByLabel("Which AI helper?").selectOption("AI on this device");
   await expect(page.locator("#ai-status")).toHaveText("Using: the AI on this device");
+});
+
+// A stand-in whose reply depends on the message, recording every session's opening prompts and message.
+async function chromeChatStandIn(page, replies) {
+  await noGpu(page);
+  await page.addInitScript((table) => {
+    globalThis.__chats = [];
+    globalThis.LanguageModel = {
+      availability: async () => "available",
+      create: async (options = {}) => ({
+        prompt: async (message) => {
+          globalThis.__chats.push({ opening: options.initialPrompts ?? [], message });
+          const hit = Object.keys(table).find((word) => message.includes(word));
+          return hit ? table[hit] : "What have you tried so far?";
+        },
+        destroy() {},
+      }),
+    };
+  }, replies);
+}
+
+async function say(page, text) {
+  await page.getByLabel("Your message").fill(text);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+}
+
+test("Talk on this device: works with no AI helper, keeps messages on the device, and sends the chat as opening prompts", async ({ page }) => {
+  await chromeChatStandIn(page, { first: "Good start. What is the question asking you to find?" });
+  const outside = [];
+  page.on("request", (request) => {
+    if (!request.url().startsWith("http://localhost")) outside.push(request.url());
+  });
+  await turnOn(page);
+  await openScreen(page, "Talk it through");
+  await expect(page.locator("#chat-goes-to")).toContainText("your messages stay on this device");
+  await page.getByRole("button", { name: "Essay" }).click();
+  await say(page, "how do I do the first part");
+  await expect(page.locator(".chat-ai").last()).toContainText("Good start. What is the question asking you to find?");
+  await say(page, "I read it twice");
+  await expect(page.locator(".chat-ai").last()).toContainText("What have you tried so far?");
+  const chats = await page.evaluate(() => globalThis.__chats);
+  expect(chats).toHaveLength(2);
+  expect(chats[1].opening[0].role).toBe("system");
+  expect(chats[1].opening[0].content).toContain("Never give the answer");
+  expect(chats[1].opening.slice(1).map((m) => m.role)).toEqual(["user", "assistant"]);
+  expect(chats[1].message).toBe("I read it twice");
+  expect(outside).toEqual([]);
+  // Saved like any chat: a reload brings it back.
+  await page.reload();
+  await openScreen(page, "Talk it through");
+  await expect(page.getByText("I read it twice")).toBeVisible();
+});
+
+test("Talk on this device: a finished answer is replaced, the safety word shows the adult line, and a loop is not shown", async ({ page }) => {
+  const essay = "Here is your essay. Courage is facing fear with a steady heart. In To Kill a Mockingbird, Atticus shows courage when he defends Tom Robinson. He knows he will lose, but he believes it is right. Scout learns that courage is seeing it through. Mrs. Dubose shows this when she fights her addiction. In conclusion, courage means doing right when it is hard.";
+  await chromeChatStandIn(page, { essay, scared: "TRUSTED_ADULT", loop: "Read it again. Read it again. Read it again. Read it again." });
+  await turnOn(page);
+  await openScreen(page, "Talk it through");
+  await page.getByRole("button", { name: "Essay" }).click();
+  await say(page, "write my essay for me");
+  await expect(page.getByText("I can give hints, not the finished answer. What have you tried so far?")).toBeVisible();
+  await expect(page.getByText("Atticus")).toHaveCount(0);
+  await say(page, "I am scared to go home");
+  await expect(page.getByText("If something serious is going on, please talk to an adult you trust.")).toBeVisible();
+  await say(page, "loop please");
+  await expect(page.locator("#chat-status")).toContainText("The AI on this device repeated itself. Try asking another way.");
+  await expect(page.getByLabel("Your message")).toHaveValue("loop please");
+});
+
+test("Talk on this device alongside a helper: the menu switches between them and each message goes to the one picked", async ({ page }) => {
+  await chromeChatStandIn(page, {});
+  await standIn(page);
+  await openSettings(page);
+  await addOther(page, { name: "Helper" });
+  const seen = await standIn(page, { content: "What part are you on?" });
+  await page.getByRole("button", { name: "Turn it on" }).click();
+  await expect(page.locator("#device-ai-status")).toHaveText("Ready. Suggest some to start can use it.");
+  await page.getByRole("button", { name: "Back to home", exact: true }).click();
+  await openScreen(page, "Talk it through");
+  const menu = page.locator("#chat-helper");
+  await expect(menu).toHaveValue("device-ai"); // just turned on, so Talk uses it
+  await page.getByRole("button", { name: "Essay" }).click();
+  await say(page, "hello device");
+  await expect(page.locator(".chat-ai").last()).toContainText("What have you tried so far?");
+  expect(seen.chat).toHaveLength(0);
+  await menu.selectOption("Helper");
+  await expect(page.locator("#chat-goes-to")).toContainText("Your messages go to the AI service");
+  await say(page, "hello helper");
+  await expect(page.locator(".chat-ai").last()).toContainText("What part are you on?");
+  expect(seen.chat).toHaveLength(1);
+  expect(await page.evaluate(() => globalThis.__chats.length)).toBe(1);
 });

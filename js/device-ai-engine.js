@@ -1,7 +1,7 @@
 // AI on this device (design/on-device-ai.md): finds and runs Chrome's built-in AI or Gemma 3 1B in this browser.
 // Nothing here sends student text anywhere. The library is loaded from our own server (js/vendor/), only when
 // the student has turned the feature on, and the Gemma model files come from Hugging Face once.
-import { chooseEngine, buildDeviceMessages, readDeviceReply, GEMMA_MODEL, GEMMA_DTYPE, MAX_NEW_TOKENS, REPEATS_LINE } from "./logic/device-ai.js";
+import { chooseEngine, buildDeviceMessages, readDeviceReply, buildDeviceChatMessages, readDeviceChatReply, GEMMA_MODEL, GEMMA_DTYPE, MAX_NEW_TOKENS, DEVICE_CHAT_MAX_TOKENS, REPEATS_LINE } from "./logic/device-ai.js";
 import { NOT_PROCESS_LINE, shownReply, explainRejection } from "./logic/step-coach.js";
 
 const CHROME_OPTIONS = { expectedInputs: [{ type: "text", languages: ["en"] }], expectedOutputs: [{ type: "text", languages: ["en"] }] };
@@ -104,18 +104,20 @@ function loadGemma(onProgress) {
   return gemmaPipe;
 }
 
-async function generate(engine, messages) {
+// messages: a system message, then alternating user and assistant messages ending with the user's.
+async function generate(engine, messages, maxTokens = MAX_NEW_TOKENS) {
   if (engine === "chrome") {
-    // A fresh session each time, so one assignment never carries into the next.
-    const session = await globalThis.LanguageModel.create({ ...CHROME_OPTIONS, initialPrompts: [messages[0]] });
+    // A fresh session each time, so one request never carries into the next. Everything before the last
+    // message is given as the session's opening prompts.
+    const session = await globalThis.LanguageModel.create({ ...CHROME_OPTIONS, initialPrompts: messages.slice(0, -1) });
     try {
-      return await session.prompt(messages[1].content);
+      return await session.prompt(messages.at(-1).content);
     } finally {
       session.destroy();
     }
   }
   const pipe = await loadGemma(() => {});
-  const out = await pipe(messages, { max_new_tokens: MAX_NEW_TOKENS, do_sample: false });
+  const out = await pipe(messages, { max_new_tokens: maxTokens, do_sample: false });
   return out?.[0]?.generated_text?.at(-1)?.content ?? "";
 }
 
@@ -141,6 +143,23 @@ export async function askDevice(engine, { text, kind, className = "", count }, o
   // Shown only in "What the AI said", never offered as steps (design/rejected-steps-view.md).
   const rejected = { ...shownReply(content), reason: explainRejection(content) };
   return { error: reply.fallback === "repeats" ? REPEATS_LINE : NOT_PROCESS_LINE, rejected };
+}
+
+// Talk on this device. request: { kindLabel, messages (as sentMessages gives them), step, about, aboutMe }.
+// Returns the same shapes as askChat: { text }, { trustedAdult }, { answerRefused }, { repeatedNote }, { empty }
+// or { error }. Nothing leaves the device.
+export async function askDeviceChat(engine, request, onProgress = () => {}) {
+  if (!(await prepareEngine(engine, onProgress))) {
+    return { error: COULDNT_START };
+  }
+  let content;
+  try {
+    content = await generate(engine, buildDeviceChatMessages(request), DEVICE_CHAT_MAX_TOKENS);
+  } catch {
+    return { error: COULDNT_START };
+  }
+  const studentWords = (request.messages ?? []).filter((m) => m?.role === "user").map((m) => m.text).join(" ");
+  return readDeviceChatReply(content, request.aboutMe ?? null, studentWords);
 }
 
 // Frees the space the Gemma download uses. Chrome's own AI is managed by Chrome. True when nothing is left.

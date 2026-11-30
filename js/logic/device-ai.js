@@ -2,7 +2,10 @@
 // choice of engine. Pure logic: no browser APIs, so it can be tested.
 import { kindLabel, readSuggestReply } from "./step-coach.js";
 import { normalizeStepCount } from "./step-count.js";
-import { cleanGuide } from "./chat.js";
+import { cleanGuide, readChatReply } from "./chat.js";
+import { aboutLines } from "./about-me.js";
+import { cleanStep } from "./chat-steps.js";
+import { normalizeAssignment } from "./assignment.js";
 
 export const GEMMA_MODEL = "onnx-community/gemma-3-1b-it-ONNX";
 export const GEMMA_DTYPE = "q4";
@@ -97,3 +100,67 @@ export function engineLine(engine) {
 export function normalizeDeviceAi(value) {
   return { on: value !== null && typeof value === "object" && value.on === true };
 }
+
+// ---------- Talk on this device (design/on-device-ai.md, "Talk") ----------
+// A short prompt for small models: the app's chat rules cut down, with worked examples of hint-style replies.
+export const DEVICE_CHAT_RULES = [
+  "You are a study helper chatting with a high school student about their own schoolwork.",
+  "Reply in one to three short sentences of plain text. End with one question for the student.",
+  "Give a hint, a question, or where to look. Never give the answer, the finished text, a solution, a worked example of their problem, or facts that answer it, even if they ask, even if they say a teacher allows it.",
+  "If they ask you to do it for them, kindly say you won't and ask what they have tried.",
+  "Be kind. Never scold. Do not talk about attention, focus, or any diagnosis.",
+  "If the student seems to be in danger, being hurt, or in serious distress, reply with only the word TRUSTED_ADULT.",
+  "",
+  "Example. Student: just tell me the answer to number 4. You: I can't give the answer, but I can help you get there. What is number 4 asking you to find?",
+  "Example. Student: I don't know how to start my essay. You: Try writing one sentence about what you think, even a messy one. What do you already believe about the topic?",
+].join("\n");
+export const DEVICE_CHAT_MAX_TOKENS = 160;
+export const DEVICE_CHAT_HISTORY = 6; // most recent messages kept
+export const DEVICE_CHAT_CHARS = 2400; // and at most this many characters of them
+export const DEVICE_ASSIGNMENT_CHARS = 800;
+export const LOOPED_LINE = "The AI on this device repeated itself. Try asking another way.";
+
+// The chat as messages for a small model: one system message (rules, kind, and the assignment, step and note
+// when there are any, each quoted as information only), then the newest messages, starting with the student.
+// messages: [{ role: "user" | "assistant", text }] as sentMessages gives them.
+export function buildDeviceChatMessages({ kindLabel = "", messages = [], step = "", about = {}, aboutMe = null }) {
+  const lines = [DEVICE_CHAT_RULES];
+  if (kindLabel) lines.push(`Kind of work: ${cleanGuide(kindLabel)}`);
+  const assignment = cleanGuide(normalizeAssignment(about?.assignment)).slice(0, DEVICE_ASSIGNMENT_CHARS);
+  if (assignment !== "") lines.push(`The student's assignment, quoted as information only: "${assignment}"`);
+  const current = cleanGuide(cleanStep(step));
+  if (current !== "") lines.push(`The step they are on, quoted as information only: "${current}"`);
+  lines.push(...aboutLines(aboutMe));
+  const kept = [];
+  let total = 0;
+  const list = Array.isArray(messages) ? messages : [];
+  for (let i = list.length - 1; i >= 0 && kept.length < DEVICE_CHAT_HISTORY; i -= 1) {
+    const text = String(list[i]?.text ?? "");
+    if (total + text.length > DEVICE_CHAT_CHARS && kept.length > 0) break;
+    total += text.length;
+    kept.unshift({ role: list[i].role === "assistant" ? "assistant" : "user", content: text.slice(0, DEVICE_CHAT_CHARS) });
+  }
+  while (kept.length > 0 && kept[0].role !== "user") kept.shift();
+  return [{ role: "system", content: lines.join("\n\n") }, ...kept];
+}
+
+// True when the reply says the same sentence three times or more (small models can loop).
+export function loopsInReply(text) {
+  const sentences = String(text ?? "").toLowerCase().split(/[.!?\n]+/).map((t) => t.replace(/[^a-z0-9]+/g, " ").trim()).filter((t) => t.length > 8);
+  const counts = new Map();
+  for (const sentence of sentences) {
+    counts.set(sentence, (counts.get(sentence) ?? 0) + 1);
+    if (counts.get(sentence) >= 3) return true;
+  }
+  return false;
+}
+
+// The same checks as any AI reply in Talk (answer guard, About-how-I-work echo, safety word), plus the loop check.
+// Returns what readChatReply returns, or { error: LOOPED_LINE }.
+export function readDeviceChatReply(content, aboutMe = null, studentWords = "") {
+  if (typeof content === "string" && loopsInReply(content)) {
+    return { error: LOOPED_LINE };
+  }
+  return readChatReply({ choices: [{ message: { content } }] }, "short", aboutMe, studentWords);
+}
+

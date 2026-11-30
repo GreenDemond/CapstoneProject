@@ -5,7 +5,8 @@
 import { rate } from "../learner.js";
 import { feedbackRow } from "../ui/feedback-row.js";
 import { KINDS } from "../logic/starter-steps.js";
-import { loadWork, loadChats, saveChats, deleteAllChats, loadChatSettings, loadAbout } from "../storage.js";
+import { loadWork, loadChats, saveChats, deleteAllChats, loadChatSettings, loadAbout, loadDeviceAi, loadDeviceTalk, saveDeviceTalk } from "../storage.js";
+import { detectEngine, askDeviceChat } from "../device-ai-engine.js";
 import { inUseHelper, isReady, talkHelperMenu, effortRefusedLine } from "../logic/ai-services.js";
 import { readKey } from "../keystore.js";
 import { askChat } from "../ai-direct.js";
@@ -19,7 +20,7 @@ import { MAX_CHATS, titleFor, isPlaceholderTitle, upsertChat, deleteChat, trimIt
 import { aboutLine, cleanStep, stepsFromChat, TALK_CLEAR, TALK_USE_STEPS, TALK_BACK_TO_STEP, STEP_SENT_LINE, EDITOR_BUSY_LINE } from "../logic/chat-steps.js";
 import { isOpenRouter } from "../logic/settings-flow.js";
 import { guideFor, lengthFor } from "../logic/chat-settings.js";
-import { getAiSettings, openSettingsScreen, setChosenHelper } from "../settings.js";
+import { getAiSettings, openSettingsScreen, setChosenHelper, onAiChange } from "../settings.js";
 import { el, button } from "../ui/dom.js";
 import { showScreen } from "../ui/screens.js";
 import { addMic, stopVoice } from "../voice.js";
@@ -46,6 +47,31 @@ function currentChatHelper() {
   const { services, chosenId } = getAiSettings();
   const helper = inUseHelper(services, chosenId);
   return helper && isReady(helper) ? helper : null;
+}
+
+// The AI on this device in Talk (design/on-device-ai.md, "Talk"): found once it is turned on.
+const DEVICE_CHOICE = "device-ai";
+let deviceEngine = null;
+
+function refreshDeviceEngine() {
+  if (!loadDeviceAi().on || deviceEngine !== null) return;
+  detectEngine().then((engine) => {
+    deviceEngine = engine;
+  });
+}
+
+function deviceUsable() {
+  return deviceEngine !== null && loadDeviceAi().on;
+}
+
+// Which AI answers in Talk: { device: engine }, { helper }, or null. The device when it is on and either picked
+// in the menu or the only AI that is ready.
+function chatAi() {
+  const helper = currentChatHelper();
+  if (deviceUsable() && (loadDeviceTalk() || !helper)) {
+    return { device: deviceEngine };
+  }
+  return helper ? { helper } : null;
 }
 
 function blankChat(kind) {
@@ -165,9 +191,9 @@ function backToStep() {
   back?.focusAfter?.();
 }
 
-// True when a chat about a step can be opened: an AI helper is ready.
+// True when a chat about a step can be opened: an AI helper is ready, or the AI on this device is on.
 export function chatReady() {
-  return currentChatHelper() !== null;
+  return chatAi() !== null;
 }
 
 // Opens a fresh chat about one step (the Stuck view's "Talk about this step"). The step is kept in memory
@@ -321,7 +347,8 @@ function chatBubble(who, text) {
 function buildChat() {
   chatBody.replaceChildren();
   chatParts = null;
-  const helper = currentChatHelper();
+  const ai = chatAi();
+  const helper = ai !== null; // some AI can answer: a helper or the AI on this device
   const hasSaved = loadChats().length > 0;
   const hasSavedHelper = getAiSettings().services.length > 0;
   if (!helper && !hasSaved && !hasSavedHelper) {
@@ -394,8 +421,11 @@ function buildChat() {
   // in place when another helper is picked, so a half-typed message stays.
   const searchBox = el("div", undefined, { class: "chat-search" });
   const drawHelper = () => {
-    const current = currentChatHelper();
-    if (goesTo && current) {
+    const now = chatAi();
+    const current = now?.helper ?? null;
+    if (goesTo && now?.device) {
+      goesTo.textContent = "Your chats are saved on this device only. The AI runs inside this browser, so your messages stay on this device. Replies come from an AI, not a person.";
+    } else if (goesTo && current) {
       goesTo.textContent = `Your chats are saved on this device only. Your messages go to the AI service ${where(current)}. Don't type your name or anything private. Replies come from an AI, not a person.${chat.step ? ` ${STEP_SENT_LINE}` : ""}${assignmentRow.isConnected && !assignmentRow.hidden ? ` ${ASSIGNMENT_SENT_LINE}` : ""}`;
     }
     searchBox.replaceChildren();
@@ -416,17 +446,29 @@ function buildChat() {
   // The "Which AI helper?" menu shows whenever a helper is saved, so the student can see which AI answers.
   // A helper that cannot answer yet is listed but disabled, with the reason. The next message goes to the
   // one chosen, even in the middle of a chat.
+  // The AI on this device is listed too when it is on; picking it changes Talk only (not the chosen helper).
   const menu = talkHelperMenu(getAiSettings().services, getAiSettings().chosenId);
-  if (menu.show) {
+  const onDevice = Boolean(ai?.device);
+  if (menu.show || deviceUsable()) {
     const select = el("select", undefined, { id: "chat-helper" });
     for (const item of menu.options) {
       const option = el("option", item.label, { value: item.id });
       option.disabled = item.disabled;
-      option.selected = item.selected;
+      option.selected = item.selected && !onDevice;
+      select.append(option);
+    }
+    if (deviceUsable()) {
+      const option = el("option", "AI on this device", { value: DEVICE_CHOICE });
+      option.selected = onDevice;
       select.append(option);
     }
     select.addEventListener("change", () => {
-      setChosenHelper(select.value);
+      if (select.value === DEVICE_CHOICE) {
+        saveDeviceTalk(true);
+      } else {
+        saveDeviceTalk(false);
+        setChosenHelper(select.value);
+      }
       drawHelper();
     });
     const row = el("p", undefined, { id: "chat-helper-row" });
@@ -606,7 +648,12 @@ async function sendChat() {
     setChatStatus("Tap the kind of work it is, then send again.");
     return;
   }
-  const service = currentChatHelper();
+  const ai = chatAi();
+  if (ai?.device) {
+    await sendOnDevice(text, ai.device);
+    return;
+  }
+  const service = ai?.helper ?? null;
   setChatBusy(true); // set before waiting for the key, so a quick second tap sends nothing
   const run = (chatRun += 1);
   const key = service ? await readKey(service.id) : null;
@@ -643,6 +690,11 @@ async function sendChat() {
   chatPending = false;
   setChatStatus("");
 
+  showChatResult(result, service);
+}
+
+// What came back, shown the same way whichever AI answered. service is the helper, or null for the AI on this device.
+function showChatResult(result, service) {
   if (result.error || result.empty) {
     // Nothing usable came back: take the message back out and return the words to the box.
     takeBackLastMessage();
@@ -691,9 +743,38 @@ async function sendChat() {
   }
 }
 
+// Talk on this device: the same steps as sendChat, with no key and nothing sent anywhere.
+async function sendOnDevice(text, engine) {
+  setChatBusy(true);
+  const run = (chatRun += 1);
+  chatParts.input.value = "";
+  addChatBubble("you", text);
+  chatPending = true;
+  setChatStatus("Asking the AI on this device...");
+  chatParts.input.focus();
+  const kindLabel = KINDS.find((k) => k.id === chat.kind)?.label ?? "";
+  let result;
+  try {
+    result = await askDeviceChat(engine, { kindLabel, messages: sentMessages(chat.items), step: chat.step ?? "", about: aboutToSend(), aboutMe: loadAbout() }, (percent) => {
+      if (run === chatRun) setChatStatus(`Getting the AI on this device ready... ${percent}%`);
+    });
+  } catch {
+    result = { error: "The AI on this device couldn't start." };
+  }
+  if (run !== chatRun) {
+    return; // Stop, New chat, or Back was pressed: ignore a late answer
+  }
+  setChatBusy(false);
+  chatPending = false;
+  setChatStatus("");
+  showChatResult(result, null);
+}
+
 // getChosenKind says which kind of work the student picked on the home screen.
 export function initChat({ getChosenKind: getter, useSteps }) {
   getChosenKind = getter;
   useStepsInEditor = useSteps ?? useStepsInEditor;
+  refreshDeviceEngine();
+  onAiChange(refreshDeviceEngine);
   document.getElementById("open-chat").addEventListener("click", openChatScreen);
 }

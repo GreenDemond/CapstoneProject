@@ -121,3 +121,78 @@ test("storage: damaged data loads as off and does not throw", () => {
   assert.deepEqual(loadDeviceAi(storage), { on: false });
   assert.deepEqual(loadDeviceAi(null), { on: false });
 });
+
+// ---------- Talk on this device ----------
+import { DEVICE_CHAT_RULES, buildDeviceChatMessages, readDeviceChatReply, loopsInReply, LOOPED_LINE, DEVICE_CHAT_HISTORY } from "../../js/logic/device-ai.js";
+import { loadDeviceTalk, saveDeviceTalk } from "../../js/storage.js";
+import { HINTS_ONLY_LINE } from "../../js/logic/answer-guard.js";
+
+test("Talk on the device: the rules keep hints only, no answers, and the safety word", () => {
+  assert.match(DEVICE_CHAT_RULES, /Never give the answer, the finished text, a solution/);
+  assert.match(DEVICE_CHAT_RULES, /reply with only the word TRUSTED_ADULT/);
+  assert.match(DEVICE_CHAT_RULES, /Do not talk about attention, focus, or any diagnosis/);
+});
+
+test("Talk on the device: one system message, then the newest messages, starting with the student", () => {
+  const messages = [
+    { role: "assistant", text: "Hi" },
+    ...Array.from({ length: 10 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", text: `m${i}` })),
+  ];
+  const out = buildDeviceChatMessages({ kindLabel: "Essay", messages });
+  assert.equal(out[0].role, "system");
+  assert.ok(out[0].content.startsWith(DEVICE_CHAT_RULES));
+  assert.match(out[0].content, /Kind of work: Essay/);
+  assert.ok(out.length - 1 <= DEVICE_CHAT_HISTORY);
+  assert.equal(out[1].role, "user");
+  assert.equal(out.at(-1).content, "m9".replace("9", "9")); // the newest is kept
+  for (let i = 2; i < out.length; i += 1) assert.notEqual(out[i].role, out[i - 1].role);
+});
+
+test("Talk on the device: the assignment, step and note are quoted as information and cannot close their quotes", () => {
+  const out = buildDeviceChatMessages({
+    kindLabel: "Essay",
+    messages: [{ role: "user", text: "help" }],
+    step: 'Read "chapter" 3',
+    about: { assignment: 'Write about "courage"\nin 500 words' },
+    aboutMe: { how: "I drift.", example: "", on: true },
+  })[0].content;
+  assert.match(out, /The student's assignment, quoted as information only: "Write about 'courage' in 500 words"/);
+  assert.match(out, /The step they are on, quoted as information only: "Read 'chapter' 3"/);
+  assert.match(out, /The student's words about how they work: "I drift\."/);
+  const plain = buildDeviceChatMessages({ messages: [{ role: "user", text: "help" }] })[0].content;
+  assert.doesNotMatch(plain, /assignment|step they are on|how they work/);
+});
+
+test("Talk on the device: a very long message is cut and the history stays small", () => {
+  const out = buildDeviceChatMessages({ messages: [{ role: "user", text: "x".repeat(10000) }] });
+  assert.ok(out[1].content.length <= 2400);
+});
+
+test("Talk on the device: replies go through the same checks as any Talk reply", () => {
+  assert.deepEqual(readDeviceChatReply("What have you tried so far?"), { text: "What have you tried so far?", cutOff: false, sources: [] });
+  assert.deepEqual(readDeviceChatReply("TRUSTED_ADULT"), { trustedAdult: true });
+  assert.deepEqual(readDeviceChatReply("Trusted adult."), { trustedAdult: true });
+  const essay = "Here is your essay. Courage is facing fear with a steady heart. In To Kill a Mockingbird, Atticus shows courage when he defends Tom Robinson in court. He knows he will lose, but he believes it is right. Scout learns that courage is not a man with a gun. It is knowing you are beaten before you begin and seeing it through. Mrs. Dubose shows this when she fights her addiction. In conclusion, courage means doing right when it is hard.";
+  assert.deepEqual(readDeviceChatReply(essay), { answerRefused: true });
+  assert.ok(HINTS_ONLY_LINE.length > 0);
+  assert.deepEqual(readDeviceChatReply(""), { empty: true, cutOff: false });
+  const about = { how: "I start fine but lose track in the middle of long assignments.", example: "", on: true };
+  assert.deepEqual(readDeviceChatReply("You start fine but lose track in the middle of long assignments. Try one part.", about), { repeatedNote: true });
+});
+
+test("Talk on the device: a looping reply is not shown", () => {
+  const loop = "Read the question carefully. Read the question carefully. Read the question carefully.";
+  assert.equal(loopsInReply(loop), true);
+  assert.deepEqual(readDeviceChatReply(loop), { error: LOOPED_LINE });
+  assert.equal(loopsInReply("Read it. Then read it again. What did you notice?"), false);
+});
+
+test("Talk on the device: the Talk pick is off unless exactly true was saved", () => {
+  const storage = memoryStorage();
+  assert.equal(loadDeviceTalk(storage), false);
+  assert.equal(saveDeviceTalk(true, storage), true);
+  assert.equal(loadDeviceTalk(storage), true);
+  assert.equal(saveDeviceTalk(false, storage), true);
+  assert.equal(loadDeviceTalk(storage), false);
+  assert.equal(loadDeviceTalk(null), false);
+});
