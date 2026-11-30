@@ -102,7 +102,6 @@ Nothing. The whole-app review plan (`design/review-plan-2026-11-17.md`) is finis
 
 **Ben**
 
-- "How I like to work": save the answers and use them as starting choices (countdown length, two-minute start, Help me write it), or hide the button until it does something.
 - The AI tick box on the paste screen is on by default; it could start off.
 - Whether to delete `web-app/`.
 - The app's name (keep rule 8 in mind: "focus" can read as a claim about attention).
@@ -120,14 +119,10 @@ Nothing. The whole-app review plan (`design/review-plan-2026-11-17.md`) is finis
 
 ## Next
 
-**The iPhone app lives in its own self-contained folder, `ios/`, and is built** (2026-11-21): "Ben's Steps", build 10, installed on the parent's iPhone (build 9 is the one archived for TestFlight). The parent approved it (`ios/DECISIONS.md` D1, 2026-11-20). Its state, open problems and next steps are in `ios/PROGRESS.md`; work on it follows `ios/AGENTS.md`, not this file. It replaces the thin-shell draft in `design/iphone-app.md` and phase N of `ROADMAP.md`. It does not change this web app, and T1 here is unchanged.
+The web app now has the iPhone's features that a browser can carry (iPhone parity, 2026-11-29, see Working). What is left, in order:
 
-**`ROADMAP.md` (2026-11-20) lays out the next stage**: interface clean-up, a more interactive chat, search, and an Apple shell with on-device AI. It needs answers from the parent and Ben first (its section 8). Until they answer, the list below stands.
-
-1. **Editing the steps before Start** (P1): edit words, delete, reorder, add. Design note first.
-2. **Recall question** on the "All your steps are done" screen (P9, Moderate evidence).
-3. **Save to file and load from file** (T4); chats left out by default.
-4. **Weekly goal and progress display** (P7).
-5. **Phase 2, iPhone coaching moves on the web** (each needs a design note, a ported shape check with its fixed fallback, answer-giving checks and a T8 row), in this order: Stuck "Ask me a question" (C1), Give me an idea, split nudge (C2), setting follow-up (C4), tidy my question (C6), weekly reflection (C5). Details in `design/prompt-comparison.md`.
-6. Decide how PolyStrata and SearXNG reach the app (server CORS settings, a desktop extension, or Capacitor later; drafts in `design/web-search.md`, `design/iphone-app.md`). Possibly streamed replies in the chat.
-- Fix pass: groups B-E needed no code change. The 51 failures came from port 3000 serving a different, older checkout; on this worktree's own server (port 3111) the full isolated suite is 860/860, lint clean, logic 775/775. Group A fixed in cc1faa2.
+1. **Parent checks before classmates use any AI part** (`tests/manual-checks.md`, the sections dated 2026-11-29 and earlier): the five answer-giving checks and the distress check for Talk and step suggestions with a real helper, and for the AI on this device in both Suggest some to start and Talk; `npm run eval:prompts` with the parent's key (SETUP.md section 11); then confirm the draft T8 rows in DECISIONS.
+2. **Real devices:** the AI on this device on a phone and a Chromebook (send the "What happened" text if it cannot start), voice with a microphone, a screen reader. Check whether Apache needs `AddType application/wasm .wasm`.
+3. **Small fixes found during the parity work:** put the coaching memory (learner record and ratings) in Save a copy; a 450-character word with no spaces in a profile note makes Save unreachable at phone width; the flaky `ai-choice` test (ROADMAP G1); OpenRouter search uses a deprecated feature (ROADMAP S1).
+4. **Only if the parent wants them:** Check a hunch (the iPhone's C8, deferred there), which would write the "pattern" lines the Stuck question can use; the comeback slice (C3, not built on the iPhone either).
+5. **Housekeeping:** remove the merged work folders (`CapstoneProject-web`, `-parity`, `-about`, `-course`, `-eval`, `-intake`, `-memory`, `-reflection`, `-voice`) and their branches; keep `lab-inbrowser-models` and the `backup/` branch.
