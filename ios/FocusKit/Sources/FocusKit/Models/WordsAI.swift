@@ -186,6 +186,19 @@ extension Words {
   public static let aboutNote =
     "Only you write this. It stays on this iPhone. When you chat or ask for steps with an AI service you added, it is sent to that service along with your messages or your assignment. With Apple's AI on this iPhone it doesn't leave the phone. You don't need to say why, or name anything medical. A backup made earlier may still hold older text."
   public static func aboutLeft(_ n: Int) -> String { "\(n) letters left" }
+  // HEUR1
+  public static func looksLike(_ kind: String) -> String { "Looks like: \(kind)." }
+  public static let useThis = "Use this"
+  public static func yourAssignmentSays(_ count: Int) -> String {
+    "What your assignment says (\(count))"
+  }
+  public static let copiedFromPaste = "Copied from what you pasted. Does each one have a step?"
+  // COURSE1
+  public static func useLastTime(_ course: String) -> String {
+    "Use my \(course) steps from last time"
+  }
+  public static let fromLastTimeLabel =
+    "Steps from last time. They may be a little different. Change anything."
   public static let ownAIGeminiLabel = "Gemini"
   public static let ownAIGemmaLabel = "Gemma"
   public static let ownAIPresetsTitle = "Start from"

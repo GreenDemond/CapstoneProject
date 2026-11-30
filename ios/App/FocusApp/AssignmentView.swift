@@ -9,7 +9,7 @@ struct AssignmentView: View {
   /// Which button asked to replace the steps already made, while the question is showing.
   @State private var replacing: Replacing?
 
-  private enum Replacing { case suggest, say }
+  private enum Replacing { case suggest, say, lastTime }
 
   var body: some View {
     ScrollView {
@@ -69,9 +69,32 @@ struct AssignmentView: View {
           .cardStyle()
           .accessibilityLabel(Words.classLabel)
           .accessibilityIdentifier("class-label")
+          if let course = planner.draft.course, !planner.lastTimeSteps.isEmpty {
+            Button(Words.useLastTime(course)) {
+              if planner.wouldReplaceSteps {
+                replacing = .lastTime
+              } else {
+                planner.useLastTimeSteps()
+              }
+            }
+            .buttonStyle(LinkButtonStyle())
+            .accessibilityIdentifier("use-last-time")
+          }
         }
 
         Text(Words.kindQuestion).font(Theme.Typography.body).foregroundStyle(Theme.Palette.ink)
+        if let label = planner.lookedLikeLabel {
+          HStack {
+            Text(Words.looksLike(label)).font(Theme.Typography.body)
+              .foregroundStyle(Theme.Palette.ink)
+              .accessibilityIdentifier("looks-like")
+            Spacer()
+            Button(Words.useThis) { planner.useLookedLikeKind() }
+              .buttonStyle(LinkButtonStyle())
+              .accessibilityLabel("\(Words.useThis): \(label)")
+              .accessibilityIdentifier("use-looks-like")
+          }
+        }
         LazyVGrid(
           columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Theme.Space.small
         ) {
@@ -152,6 +175,8 @@ struct AssignmentView: View {
         replacing = nil
         if which == .say {
           planner.beginSaying()
+        } else if which == .lastTime {
+          planner.useLastTimeSteps()
         } else {
           Task { await planner.suggest() }
         }
