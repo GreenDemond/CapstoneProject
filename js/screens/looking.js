@@ -320,9 +320,12 @@ function renderRemembers() {
     if (confirmAll) {
       body.append(el("p", "Delete all of this? It can't be undone."));
       body.append(button("Yes, delete it all", deleteEverything));
-      body.append(button("No, keep it", () => { confirmAll = false; renderRemembers(); focusIntro(); }));
+      const keep = button("No, keep it", () => { confirmAll = false; renderRemembers(); focusIntro(); });
+      keep.id = "remembers-keep";
+      body.append(keep);
     } else {
-      body.append(button("Delete all of this", () => { confirmAll = true; statusText = ""; renderRemembers(); }));
+      // The question appears in place of this button, so focus goes to the safe answer, not to the page.
+      body.append(button("Delete all of this", () => { confirmAll = true; statusText = ""; renderRemembers(); document.getElementById("remembers-keep")?.focus(); }));
     }
   }
   body.append(button("Back to What I did", backToOverview));

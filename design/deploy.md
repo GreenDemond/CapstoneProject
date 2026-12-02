@@ -64,3 +64,6 @@ AddType application/wasm .wasm
 ```
 
 Not yet checked on the live server. The "What happened" box in Settings shows the browser's message if it fails.
+
+## Versioned files (2026-12-02)
+`npm run build:site` now adds `?v=<build id>` to the addresses of our own files inside `site/` (see `design/load-guard.md`), so a browser cannot keep an old copy of one file next to a new one. Nothing to do on the server. A browser that kept an old `index.html` is the one case left; the `Cache-Control: no-cache` setting above covers it.

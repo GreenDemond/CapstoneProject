@@ -24,3 +24,5 @@ refreshHome();
 initMe();
 initLookup();
 initTabs();
+// Tells js/boot.js that every screen started (design/load-guard.md).
+document.documentElement.setAttribute("data-app-started", "yes");

@@ -9,7 +9,7 @@ export const LOOKBACK_CARD_LINE = "A quick look back at your week";
 export const LOOKBACK_OPEN_LABEL = "Take a look";
 export const LOOKBACK_LATER_LABEL = "Not now";
 export const THOUGHTS_HEADING = "Thoughts you set aside";
-export const THOUGHTS_HINT = "You can read or delete these in What I did.";
+export const THOUGHTS_HINT = "You can read or delete these in What the app remembers.";
 export const ALL_DONE_LINE = "That's today done.";
 export const CLOSE_APP_LINE = "A good time to close the app.";
 

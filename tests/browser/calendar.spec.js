@@ -176,7 +176,7 @@ test("Day view: an item outside 7 am to 10 pm stays inside the page column and d
   const column = await page.locator("#calendar-body").boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(column.x - 1);
   expect(box.x + box.width).toBeLessThanOrEqual(column.x + column.width + 1);
-  const position = await block.evaluate((node) => getComputedStyle(node).position);
+  const position = await block.evaluate((node) => globalThis.getComputedStyle(node).position);
   expect(position).not.toBe("absolute");
   const heading = await page.getByRole("button", { name: "Print or save as PDF" }).boundingBox();
   expect(box.y).toBeGreaterThan(heading.y); // below the Print button, not drawn over it

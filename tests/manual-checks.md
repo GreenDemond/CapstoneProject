@@ -263,7 +263,7 @@ No key needed. Do this on a phone as well as a computer.
 4. Refresh the page: back to 5 steps.
 5. Press Change my steps. A folded row "What makes a step easy to start" is under the intro line. Press it: three lines and Got it appear. Move a step: the steps still change normally.
 6. Press Got it: the row goes and a small "Show step tips" appears. Refresh, paste again, open Change my steps: the card stays away. Press Show step tips: the card opens.
-7. Leave my steps as they were, then Change my steps again: the card is folded again.
+7. Press Got it, then Leave my steps as they were, then Change my steps again: the card stays away and only the small "Show step tips" shows (the folded row appears only while the tips have not been hidden). Press Show step tips: the card opens, folded the first time.
 8. Check the words are calm, at phone width, and with the keyboard only (Tab to the radios, arrow between them, Tab to the card).
 
 ## Work screen extras (web, W4)
@@ -377,7 +377,7 @@ Not yet done by anyone: the browser tests for this slice (`tests/browser/tabs.sp
 2. Press **I'll write my steps** with nothing pasted and no kind picked. A "Write my steps" box opens with one empty step box and a line starting "What is the first small thing you could do?".
 3. Press **Done writing** with the box empty (or only spaces): "Add one step first. It can be tiny." appears, and you stay.
 4. Type a step, press **Add a step**, type a second. Press **Done writing**. The heading says "Your steps" and your two steps are listed. **Start** works through them.
-5. Go back, paste "Write a short report on volcanoes." then "You must include a glossary of terms." on separate lines, press **I'll write my steps**. "What your assignment says" lists the lines, and "What you pasted" shows your text above the step box.
+5. Go back, paste "Write a short report on volcanoes." then "You must include a glossary of terms." on separate lines, press **I'll write my steps**. "What your assignment says" lists the line that says what to include ("You must include a glossary of terms."; the volcano line is the title, not a requirement), and "What you pasted" shows your text above the step box.
 6. Press **I'll write my steps** again while typing: what you typed is still there.
 7. Type something, press **Back to the paste box**: you are on the paste screen, your pasted text is still in its box, and nothing is saved. Refresh the page while writing: you are back on the paste screen.
 8. Paste text, pick a kind, press **Suggest some to start**: "Here's a start" with starter steps, as before. Without a kind it says "Tap the kind of work it is, then try again."
@@ -392,7 +392,7 @@ Not yet done by anyone: the browser tests for this slice (`tests/browser/tabs.sp
 5. First visit with clean data: no look-back card. In the browser tools, set `focusapp.v1` section `lookbackCard` to `{"on": "<a date 8 days ago, ISO>"}` and refresh: a card "A quick look back at your week" with **Take a look** and **Not now**. No number of days is shown.
 6. **Take a look** opens What I did (with "Your week"). Back to home: the card is gone. **Not now**: card gone, and stays gone after a refresh. A date 6 days ago: no card.
 7. Set `lookbackCard` to a string, a number, or a date in the future: home still opens and shows no card.
-8. Park a thought while working (Park a thought). On home, "Thoughts you set aside" shows the newest three as plain text, with "You can read or delete these in What I did." Delete one in What the app remembers: it leaves home too.
+8. Park a thought while working (Park a thought). On home, "Thoughts you set aside" shows the newest three as plain text, with "You can read or delete these in What the app remembers." Delete one in What the app remembers: it leaves home too.
 9. Phone width and keyboard only: Tab reaches the card buttons and the class box; nothing overlaps the bottom tabs.
 
 ## During a step (web, W12)
@@ -506,7 +506,7 @@ Try each in Talk, and the last two also in Suggest some to start (tick the Gemin
 
 1. Open the app on a phone and on a computer. Today, Plan, Talk, Me and Settings should look like the same app: sand background, white cards, olive buttons, nothing cut off.
 2. Start a step. The Work screen shows the step in a big card and a thin bar that fills as you finish steps. The five answer buttons are the same size and colour; none is highlighted.
-3. On a phone, Later sits alone on the last row, full width. On a computer all five are in one row.
+3. On a phone, Later sits alone on the last row (centred, about half width). On a computer all five are in one row.
 4. Scroll to the bottom of Today, Plan and Me on a phone: the last button is not hidden behind the tabs.
 5. Turn on reduced motion in the device settings: no animation on finishing a step.
 6. Change one colour at the top of `css/styles.css` (see `design/look.md`): the whole app follows.
@@ -715,4 +715,12 @@ Ratings:
 
 ## Calendar Day view, outside 7 am to 10 pm (web, 2026-12-01)
 1. In My calendar, add an item due today at 23:30. Open **Day**. Under the timeline and the Print button, a line says "Outside 7 am to 10 pm:" and the item shows as a normal block inside the page column. It does not stretch past the page or cover the heading below.
+
+## Rerun fixes (web, 2026-12-02)
+1. **Load guard.** Open the deployed site with a fresh cache, then reload it ten times. The app should start every time. If one load fails, the page shows "The app didn't finish loading. Trying once more..." and reloads by itself; a second failure shows a **Reload the page** button and a closed **What happened**. Send the What happened text.
+2. **Versioned files.** View the page source of the deployed `index.html`: the stylesheet and `js/boot.js` end in `?v=` and ten characters. After the next deploy, a normal reload gets the new files with no hard refresh.
+3. **Change my steps, then Show more.** Paste an assignment with 7 or more steps showing "Showing 5 of 7". Press Change my steps, change a step, Done changing: the preview lists exactly your steps, with no "Showing" line and no Show more steps button. Start runs those.
+4. **Delete all of this.** In What the app remembers press Delete all of this: "No, keep it" has the keyboard focus. Press it: everything is still there.
+5. **Thoughts hint.** Park a thought; on home the hint says "You can read or delete these in What the app remembers."
+6. **Load a copy.** The file button looks like the app's other buttons.
 

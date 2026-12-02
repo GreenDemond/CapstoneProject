@@ -4,6 +4,8 @@ The only memory between sessions. Keep it current; rewrite it, do not let it gro
 
 ## Working
 
+- **Rerun fixes, 2026-12-02** (`design/load-guard.md`, `DECISIONS.md` row of that date). Load guard and versioned files for the intermittent failed first load; Show more no longer brings back steps the student dropped; Delete all of this focus; thoughts hint; file picker look. The failed first load is **not proven fixed**: retest the deployed site after the next deploy (`tests/manual-checks.md`, "Rerun fixes"). Open items for the parent and Ben are listed at the end of the DECISIONS row.
+
 - **Fixes from the 2026-12-01 manual run** (`DECISIONS.md` row of that date). Fixed: How I like to work opens on the saved picks (the answers were saved but not shown); Drifted never starts from a fragment; Calendar Day view items outside 7 am to 10 pm; a stale line on What I did; the welcome wording; the manual checks that W12 and the six calendar groups had made out of date. Open: the first-load script failure was seen once during a deploy and not reproduced (likely old files next to new; Apache `Cache-Control: no-cache` suggested in `design/deploy.md`); the items listed in the DECISIONS row as "Not changed".
 
 - **Talk with the AI on this device, 2026-11-29** (branch `web-device-chat`; `design/on-device-ai.md`, "Talk"). Listed in Talk's Which AI helper? menu when it is on; own short chat prompt, the usual Talk reply checks plus a loop check; nothing leaves the device. Logic and browser tests pass with a stand-in for Chrome's AI. **Not run on a real model in the app; the answer-giving and distress checks are still to do** (`tests/manual-checks.md`).
