@@ -28,7 +28,7 @@ export function screenForTab(tabId) {
   return found ? found.screen : null;
 }
 
-export const WELCOME_LINE = "Welcome. Paste an assignment above to begin, or use the tabs at the bottom.";
+export const WELCOME_LINE = "Welcome. Paste an assignment to begin, or use the tabs at the bottom.";
 export const WELCOME_HIDE = "Hide this note";
 
 // Which button leaves the screen the student is on. `buttons` is the visible buttons of that screen, as

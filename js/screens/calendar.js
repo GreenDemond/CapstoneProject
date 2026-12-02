@@ -517,7 +517,10 @@ function renderTimeView() {
     calendarBody.append(button("Print or save as PDF", () => printDay(), "small"));
     if (outside.length) {
       calendarBody.append(el("p", "Outside 7 am to 10 pm:", { class: "hint" }));
-      for (const item of outside) calendarBody.append(blockFor(item, now));
+      // In a plain list of their own: a block is placed on the timeline by position, so outside it, it must not be.
+      const outsideList = el("div", undefined, { class: "outside-blocks" });
+      for (const item of outside) outsideList.append(blockFor(item, now));
+      calendarBody.append(outsideList);
     }
     return;
   }

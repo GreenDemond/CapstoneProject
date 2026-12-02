@@ -40,3 +40,27 @@ Hides any file starting with a dot, even if one lands there by mistake:
 ```
 
 or `RedirectMatch 404 /\.git`.
+
+## Apache: stop old files mixing with new ones (parent's server; suggested 2026-12-01)
+
+The app is many small JavaScript files that load each other. With no cache rule, a browser may keep an old copy of one file for a while and load it next to a new `index.html`. The 2026-12-01 manual run saw a first load where the app's script did not start, and a second load fixed it; the run was done while a new version was being put on the server, so a mix of old and new files is the likely cause (not proven; the browser hid the console errors). Asking the browser to check with the server each time makes a mix much less likely, and costs little because the server answers "not changed" for files that did not change:
+
+```
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
+```
+
+Needs `mod_headers` (`a2enmod headers`). Do this once, outside the project. If a first load still fails after it, send the browser console text.
+
+## Apache: the on-device AI's WebAssembly file (suggested 2026-12-01)
+
+The on-device AI loads `js/vendor/transformers/ort-wasm-simd-threaded.asyncify.wasm`. The server should send `.wasm` as `application/wasm`:
+
+```
+AddType application/wasm .wasm
+```
+
+Not yet checked on the live server. The "What happened" box in Settings shows the browser's message if it fails.

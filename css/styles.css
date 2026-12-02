@@ -484,7 +484,8 @@ input[type="checkbox"] {
 .week-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0.4rem; }
 .week-col { border: 1px solid var(--muted); border-radius: var(--radius-tiny); padding: 0.3rem; }
 .col-head { font-weight: 700; margin: 0 0 0.3rem; }
-.week-col .block { position: static; display: block; width: 100%; margin-bottom: 0.3rem; }
+.week-col .block,
+.outside-blocks .block { position: static; display: block; width: 100%; margin-bottom: 0.3rem; }
 .month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
 .month-head { font-weight: 700; text-align: center; font-size: 0.85rem; }
 .month-cell {

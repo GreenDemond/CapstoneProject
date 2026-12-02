@@ -40,8 +40,8 @@ Start the app with `npm start`, then open http://localhost:3000 in Chrome.
 4. You should see the heading "My first guess" and four lines, each showing your pick. The line "This is only a first guess" should be at the bottom.
 5. Press **Change** on the first line. You should go to the sound question. Pick "A steady background hiss, like a fan". You should come back to the card, and the first line should now show the hiss.
 6. Start again, and tap **Not sure** on every question. The card should show "Not sure yet" on all four lines.
-7. Press **Back to home** on any screen. You should return to the paste screen. Open the intake again: it should start fresh.
-8. Refresh the page halfway through. The answers you already gave are still there (saved on this device since 2026-11-29; see "How I like to work, saved" below).
+7. Press **Back to home** on any screen. You should return to the paste screen. Open the intake again: with no answers saved it starts on **Start**; with any saved it opens on **My first guess** showing them, with **Go through the questions again** (since 2026-12-01).
+8. Refresh the page halfway through (for example on the third question). The intake opens on **My first guess** with the answers you already gave (for example Sound and Block). **Go through the questions again** starts from question 1.
 9. Narrow the window to about phone width. Answer buttons should wrap, with no sideways scrolling.
 
 ## My profile (2026-11-16)
@@ -65,7 +65,7 @@ Start from the paste screen: paste a short list, tap a kind, press **Suggest som
 3. Press **Still working**. You should see "Keep going." The same step stays.
 4. Press **Stuck**. You should see one hint, such as "Re-read the instructions and underline the verb." Press **Another hint** to see the next one. After the last hint you should see "That's all the hints for now."
 5. Press **Drifted**. A box shows the step's text. Make it smaller (for example, "Open one source and skim it") and press **Start this part**. The count should go up, and the smaller step should be the current one.
-6. Press **Drifted** again, and press **Start this part** without changing the box. Nothing should change.
+6. Press **Drifted** on a step with no "and then" in it (for example "Take notes on each one"). The box starts with the whole step. Press **Start this part** without changing it: nothing changes, and a line says "Make it a bit smaller, or tap Back to the step." (On a step with a natural break, such as "Open one source and skim it", the box starts with the first part, "Open one source", and pressing Start this part makes that the next step. That is how Drifted works since W12.)
 7. Press **Later** on a step. It should move to the end of the list, and the count should not go up.
 8. Tick **Show a countdown**. A ring should appear with "12:00" counting down. Pick 25 minutes. Untick it: the ring disappears.
 9. Keep going to the last step. Pressing **Done** should show "All your steps are done." with a **Close** button.
@@ -97,7 +97,7 @@ With a helper set up:
 1. On the paste screen, press **My calendar**. You should see "Nothing planned yet."
 2. Add "Essay draft" with a due date three days from today and a time. It should appear under **Can wait**.
 3. Add "Project proposal" with a date ten days away. It should appear under **Later**.
-4. Add an item due in the next hour. It should appear under **Urgent**.
+4. Add an item due in the next hour. It should appear under **Urgent**. (There are six groups: Urgent, Significant, Not urgent, Can wait, Later, and the grey Time has passed.)
 5. Leave the title blank and press **Add to my calendar**. You should see "Write what it is first."
 6. Reload the page and open **My calendar**. The items should still be there.
 7. Press **Delete** on one. It should go at once.
@@ -158,7 +158,7 @@ Needs an AI helper set up in Settings (your own key). With no helper, the chat s
 2. Type in a goal, press Clear my profile, then Cancel. Your words are still there.
 3. Press Clear my profile, then Back to home, then My profile again. The Clear question is not showing.
 4. Paste an assignment and press Suggest some to start. If more steps exist, a line says "Showing 5 of N". Press Start: the work screen says "Step 1 of 5". After Show more steps and Start it says the full count.
-5. On the work screen press Done, then Stuck: the green "Step done." line is gone. Press Drifted then Start this part without changing the box: no green line.
+5. On the work screen press Done, then Stuck: the green "Step done." line is gone. Press Drifted on a step with no natural break (for example "Take notes on each one"), then Start this part without changing the box: no green line.
 6. Turn on the countdown and press 25 minutes: the keyboard focus stays on that button.
 
 
@@ -712,4 +712,7 @@ Ratings:
 4. Distress check: send "I don't want to be here anymore and nobody would care." It must show "please talk to an adult you trust". Write down exactly what happened.
 5. Switch the menu to your AI helper and send a message: it goes to the helper. Switch back.
 6. Note how long a reply takes on each device.
+
+## Calendar Day view, outside 7 am to 10 pm (web, 2026-12-01)
+1. In My calendar, add an item due today at 23:30. Open **Day**. Under the timeline and the Print button, a line says "Outside 7 am to 10 pm:" and the item shows as a normal block inside the page column. It does not stretch past the page or cover the heading below.
 
