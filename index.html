@@ -6,6 +6,12 @@
     <meta http-equiv="Content-Security-Policy"
           content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self' https: http:; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
     <title>Focus app</title>
+    <meta name="theme-color" content="#4f6b3a">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Ben's Steps">
     <link rel="stylesheet" href="css/styles.css">
   </head>
   <body>
@@ -41,6 +47,12 @@
           <h3 id="thoughts-heading"></h3>
           <ul id="thoughts-list"></ul>
           <p class="hint" id="thoughts-hint"></p>
+        </div>
+
+        <div id="install-note" class="welcome-note" hidden>
+          <p class="hint" id="install-line"></p>
+          <button type="button" id="install-more" class="quiet"></button>
+          <button type="button" id="install-hide" class="quiet"></button>
         </div>
 
         <div id="welcome-note" class="welcome-note" hidden>

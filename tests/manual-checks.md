@@ -724,3 +724,15 @@ Ratings:
 5. **Thoughts hint.** Park a thought; on home the hint says "You can read or delete these in What the app remembers."
 6. **Load a copy.** The file button looks like the app's other buttons.
 
+## Keeping data safe (web, 2026-12-02)
+On the deployed site (https), on each kind of device you can:
+1. **Chrome or Edge on a computer or Android phone.** Open the app, use it for a minute, then Me, **Keep my steps safe**. One line says whether the browser has agreed to keep your data ("has agreed" or "hasn't agreed yet"). Come back on a later day: it is more likely to say "agreed". Neither answer is a problem. No red, no warning.
+2. **Add to home screen on Android.** If the browser offers it, Me shows **Add to my home screen**. Press it, accept the browser's question: "Added. Look for it on your home screen." The app opens full screen with the olive icon and the name **Ben's Steps**.
+3. **iPhone or iPad, in Safari.** On the second visit (after hiding the welcome note) Today shows "Add this app to your Home Screen to keep your steps safe: tap Share, then Add to Home Screen." with **More about this** (opens Me, which gives the same steps) and **Hide this note** (gone for good in this browser). Follow the steps. The app on the Home Screen opens full screen; Me now says "This app is on your home screen." and Today shows no note.
+4. **Other iPhone browsers (Chrome, Firefox).** Me says to open the page in Safari to add it. Today shows no note.
+5. **Firefox on a computer.** No popup appears on its own. Me has **Ask my browser to keep my data**; pressing it shows Firefox's own question. After you answer, the line updates.
+6. **Safari's 7-day rule (iPhone, optional, takes a week).** In Safari (not the Home Screen app), save a step, then use Safari on other sites for 8 days without opening this app. Open the app: note whether your steps are still there. Then repeat with the Home Screen app. Send me the result either way.
+7. **Save a copy is complete.** Finish an assignment with a class, add a note in My profile, rate an AI line if you have a helper. Me, Save a copy. Delete everything. Load the copy: the preview lists the classes and the short lines the app kept, plus the steps and notes. After loading, typing the class offers "Use my ... steps from last time".
+8. **Loading a copy keeps this device's own settings.** Turn on Read aloud and the AI on this device in Settings, then load a copy. Both are still on. Your AI helpers are still there.
+9. **Another address.** Open the app at a different address (for example without `www.`, or `http://`). It starts empty. That is expected; the redirect from other addresses to the main one is a server setting for later.
+

@@ -7,6 +7,8 @@ import { deleteAllKeys } from "../keystore.js";
 import { openRemembers } from "./looking.js";
 import { el, button, announce } from "../ui/dom.js";
 import { showScreen } from "../ui/screens.js";
+import { device, canPromptInstall, promptInstall, keepState, askToKeep, onInstallChange } from "../keep-data.js";
+import { keepLine, installAdvice, SAVE_COPY_LINE, ASK_BUTTON, INSTALL_BUTTON, KEEP_HEADING } from "../logic/keep-data.js";
 
 const body = document.getElementById("me-body");
 const heading = document.getElementById("me-heading");
@@ -47,6 +49,57 @@ function renderLinks() {
     list.append(li);
   }
   body.append(list);
+}
+
+// "Keep my steps safe" (design/keep-data-safe.md): what the browser says about keeping this data, and how to add the app
+// to the home screen. The first line is filled in as soon as the browser answers.
+let keepText = "";
+let keepNote = "";
+
+// Fills the section. Only this section is redrawn when the browser's answer arrives, so a button the student is
+// pressing elsewhere on the screen is never replaced under their finger.
+function fillKeep(holder) {
+  holder.append(el("h3", KEEP_HEADING));
+  holder.append(el("p", keepText || "Checking what your browser says\u2026", { class: "hint", id: "me-keep-line" }));
+  const dev = device();
+  const advice = installAdvice(dev, canPromptInstall());
+  holder.append(el("p", advice.line, { class: "hint", id: "me-install-line" }));
+  const actions = el("p");
+  if (advice.action === "install") {
+    actions.append(button(INSTALL_BUTTON, async () => {
+      const outcome = await promptInstall();
+      keepNote = outcome === "accepted" ? "Added. Look for it on your home screen." : "";
+      redrawKeep();
+    }));
+  }
+  // Firefox asks the student with its own popup, so there the ask only happens when this button is pressed.
+  if (keepText && dev.firefox && !keepText.startsWith("Your browser has agreed")) {
+    actions.append(button(ASK_BUTTON, async () => {
+      keepText = keepLine(await askToKeep());
+      redrawKeep();
+    }));
+  }
+  if (actions.childNodes.length > 0) holder.append(actions);
+  holder.append(el("p", SAVE_COPY_LINE, { class: "hint" }));
+  if (keepNote) holder.append(el("p", keepNote, { class: "message", role: "status" }));
+}
+
+function renderKeep() {
+  const holder = el("div", undefined, { id: "me-keep" });
+  fillKeep(holder);
+  body.append(holder);
+}
+
+function redrawKeep() {
+  const holder = document.getElementById("me-keep");
+  if (!holder) return;
+  holder.replaceChildren();
+  fillKeep(holder);
+}
+
+async function refreshKeep() {
+  keepText = keepLine(await keepState());
+  redrawKeep();
 }
 
 function renderSave() {
@@ -104,6 +157,7 @@ function render() {
   const status = el("p", undefined, { class: "message", role: "status", id: "me-status" });
   body.append(status);
   announce(status, statusText);
+  renderKeep();
   renderSave();
   renderLoad();
   renderDelete();
@@ -214,13 +268,19 @@ function openMe(message = "") {
   confirmDelete = false;
   statusText = message;
   fileText = "";
+  keepText = "";
+  keepNote = "";
   showScreen("me");
   render();
   heading.focus();
+  refreshKeep();
 }
 
 export function initMe() {
   openButton.addEventListener("click", () => openMe());
+  onInstallChange(() => {
+    if (document.getElementById("me-screen")?.hidden === false) redrawKeep();
+  });
   let notice;
   try {
     notice = globalThis.sessionStorage.getItem(NOTICE_KEY);

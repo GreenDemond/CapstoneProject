@@ -9,7 +9,7 @@ import { buildSite } from "../../scripts/build-site.mjs";
 // The built copy is what goes on the server, and no other test runs it. This serves it the way a plain Apache does
 // (no cache rules) and checks the app starts, that every file is asked for by its build id, and that the load guard
 // (design/load-guard.md) says so when a file cannot be loaded.
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 let tmp;
 let server;
 let base;
@@ -94,3 +94,26 @@ test("a failed first load that works on the retry starts the app and forgets the
   // The guard notices the app has started within a moment and forgets the retry.
   await expect.poll(() => page.evaluate(() => globalThis.sessionStorage.getItem("focusapp-boot-retry"))).toBeNull();
 });
+
+test("the built site carries the manifest and every icon it names, inside its own folder", async ({ page }) => {
+  await page.goto(`${base}/index.html`);
+  const found = await page.evaluate(async () => {
+    const link = globalThis.document.querySelector('link[rel="manifest"]');
+    const manifest = await (await fetch(link.href)).json();
+    const base = new URL(link.href);
+    const icons = [];
+    for (const icon of manifest.icons) {
+      const url = new URL(icon.src, base);
+      icons.push({ url: url.href, status: (await fetch(url)).status });
+    }
+    const start = new URL(manifest.start_url, base).href;
+    const scope = new URL(manifest.scope, base).href;
+    return { name: manifest.name, icons, start, scope, page: globalThis.location.href };
+  });
+  expect(found.name).toBe("Ben's Steps");
+  for (const icon of found.icons) expect(icon.status, icon.url).toBe(200);
+  expect(found.start.startsWith(found.scope)).toBe(true);
+  expect(found.scope).toBe(`${base}/`); // the app's own folder, wherever it is put on a server
+  expect(await page.evaluate(async () => (await fetch("icons/apple-touch-icon.png")).status)).toBe(200);
+});
+

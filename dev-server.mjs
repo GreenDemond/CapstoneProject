@@ -16,10 +16,11 @@ const TYPES = {
   ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".wasm": "application/wasm",
+  ".webmanifest": "application/manifest+json",
   ".txt": "text/plain; charset=utf-8",
 };
 
-const SERVED_FOLDERS = ["css", "js"];
+const SERVED_FOLDERS = ["css", "js", "icons"];
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url || "/", "http://localhost");
@@ -38,6 +39,7 @@ const server = createServer(async (req, res) => {
   // Check the final resolved path, so "..%2f" tricks cannot slip past the folder check.
   const allowed =
     fullPath === ROOT + "index.html" ||
+    fullPath === ROOT + "manifest.webmanifest" ||
     SERVED_FOLDERS.some((folder) => fullPath.startsWith(ROOT + folder + sep));
   // ROOT already ends with a slash, so a path inside it starts with ROOT.
   const insideRoot = fullPath.startsWith(ROOT) && !fullPath.split(sep).includes("..");
