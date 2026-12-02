@@ -39,6 +39,8 @@ function renderIntake() {
       list,
       el("p", "This is only a first guess. You can change any line any time.", { class: "hint" }),
       ...(intakeSaved ? [] : [el("p", "That could not be saved here, so it will be gone when you leave.", { class: "message" })]),
+      el("p", SAVED_NOTE, { class: "hint" }),
+      button("Go through the questions again", () => showIntakeView(0)),
       button("Back to home", closeIntake, "primary"),
     );
     return;
@@ -90,7 +92,8 @@ function openIntakeScreen() {
   intakeSaved = true;
   changingId = null;
   showScreen("intake");
-  showIntakeView("start");
+  // Saved picks come back as the first guess, so a student who returns sees what they chose, not an empty start.
+  showIntakeView(cardLines(intakeAnswers).length > 0 ? "card" : "start");
   intakeScreen.scrollIntoView({ block: "start" });
 }
 

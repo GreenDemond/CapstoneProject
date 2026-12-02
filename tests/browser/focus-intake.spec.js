@@ -41,8 +41,9 @@ test("Not sure on every question shows Not sure yet on the card", async ({ page 
   await expect(page.locator("ul.card")).toContainText("Not sure yet");
 });
 
-// Awkward path: Back on a question goes to the one before, and Close clears everything.
-test("Back returns to the earlier question, and Close leaves nothing behind", async ({ page }) => {
+// Awkward path: Back on a question goes to the one before. Close used to forget the answers; since they are saved
+// (design/intake-saved.md, 2026-11-29) it keeps them, and the screen opens on them. Changed on purpose.
+test("Back returns to the earlier question, and Close keeps what was answered", async ({ page }) => {
   await page.goto("/");
   await openScreen(page, "How I like to work");
   await page.getByRole("button", { name: "Start" }).click();
@@ -54,5 +55,8 @@ test("Back returns to the earlier question, and Close leaves nothing behind", as
   await expect(page.locator("#intake-screen")).toBeHidden();
   await expect(page.locator("#paste-screen")).toBeVisible();
   await openScreen(page, "How I like to work");
-  await expect(page.getByRole("button", { name: "Start" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My first guess" })).toBeVisible();
+  await expect(page.getByText("Sound: Quiet")).toBeVisible();
+  await expect(page.locator("ul.card li")).toHaveCount(1); // only the one question answered so far
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toHaveCount(0);
 });
