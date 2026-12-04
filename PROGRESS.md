@@ -2,6 +2,8 @@
 
 The only memory between sessions. Keep it current; rewrite it, do not let it grow into a diary.
 
+2026-12-04: an independent review checked the app against the eleven rules and found no violations. Two flags are recorded in `REVIEW-2026-12-04.md` (three app names in use; the distress line depends on the AI noticing).
+
 ## Working
 
 - **Keeping data safe, 2026-12-02** (`design/keep-data-safe.md`, branch `keep-data`). The app asks the browser to keep its data and Me says what it answered; installable as **Ben's Steps** (manifest and icons; no service worker); Home Screen help in Me and a hideable note on Today for Safari on iPhone and iPad; Save a copy now includes class steps and the kept lines; loading a copy keeps this device's own settings. Logic and browser tests pass, including Save a copy, Delete everything, Load a copy through the real file. **Not tried on a real iPhone or Android phone**; Safari's 7-day rule is from WebKit's and MDN's pages, not tested here (`tests/manual-checks.md`, "Keeping data safe"). **Waiting for the parent:** the server side (one address, cache rules, optional "seen before" cookie); **for Ben:** the app name.
@@ -110,7 +112,7 @@ Nothing. The whole-app review plan (`design/review-plan-2026-11-17.md`) is finis
 
 - The AI tick box on the paste screen is on by default; it could start off.
 - Whether to delete `web-app/`.
-- The app's name (keep rule 8 in mind: "focus" can read as a claim about attention).
+- The app's name (keep rule 8 in mind: "focus" can read as a claim about attention). Three names are in use right now: the page heading and browser tab say "Focus app" (`index.html`), the home-screen name says "Ben's Steps" (manifest), and the calendar file identifier says "Focus Steps" (`js/logic/ics.js`). Whichever name is chosen, all three must match.
 - How progress is shown; the words for drifting, getting stuck and coming back; colours and overall look.
 - Work screen: how Drifted treats the rest of the step (`design/work-screen.md`).
 - PDFs on calendar items; push notifications; photo of notes; learning habits (the last three need a parent).
