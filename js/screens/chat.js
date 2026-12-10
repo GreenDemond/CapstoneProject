@@ -2,24 +2,36 @@
 // A plain chat with the AI helper the student chose. Chats are saved on this device (up to 10).
 // Replies are shown whole, as text, never as HTML. The screen is built once; new messages are added to
 // the log and the status line is changed in place, so screen readers announce only what is new.
+import { rate } from "../learner.js";
+import { feedbackRow } from "../ui/feedback-row.js";
 import { KINDS } from "../logic/starter-steps.js";
-import { loadWork, loadChats, saveChats, deleteAllChats, loadChatSettings } from "../storage.js";
-import { inUseHelper, isReady, usableServices, effortRefusedLine } from "../logic/ai-services.js";
+import { loadWork, loadChats, saveChats, deleteAllChats, loadChatSettings, loadAbout, loadDeviceAi, loadDeviceTalk, saveDeviceTalk } from "../storage.js";
+import { detectEngine, askDeviceChat } from "../device-ai-engine.js";
+import { inUseHelper, isReady, talkHelperMenu, effortRefusedLine } from "../logic/ai-services.js";
 import { readKey } from "../keystore.js";
 import { askChat } from "../ai-direct.js";
+import { setTextWithSaid } from "../ui/service-said.js";
+import { hasOtherReady } from "../logic/service-failure.js";
+import { TALK_REPEAT_LINE } from "../logic/about-me.js";
 import { MAX_MESSAGE, OPENING_QUESTION, TRUSTED_ADULT_LINE } from "../logic/chat.js";
+import { HINTS_ONLY_LINE } from "../logic/answer-guard.js";
+import { TALKING_ABOUT_ASSIGNMENT, ASSIGNMENT_CLEAR_LABEL, ASSIGNMENT_SENT_LINE, normalizeAssignment } from "../logic/assignment.js";
 import { MAX_CHATS, titleFor, isPlaceholderTitle, upsertChat, deleteChat, trimItems, sentMessages, savableItems, hasContent, dateLabel, isToday } from "../logic/chat-store.js";
+import { aboutLine, cleanStep, stepsFromChat, TALK_CLEAR, TALK_USE_STEPS, TALK_BACK_TO_STEP, STEP_SENT_LINE, EDITOR_BUSY_LINE } from "../logic/chat-steps.js";
 import { isOpenRouter } from "../logic/settings-flow.js";
 import { guideFor, lengthFor } from "../logic/chat-settings.js";
-import { getAiSettings, openSettingsScreen, setChosenHelper } from "../settings.js";
+import { getAiSettings, openSettingsScreen, setChosenHelper, onAiChange } from "../settings.js";
 import { el, button } from "../ui/dom.js";
 import { showScreen } from "../ui/screens.js";
+import { addMic, stopVoice } from "../voice.js";
 import { where } from "../ui/helpers.js";
 
 const chatBody = document.getElementById("chat-body");
 const chatHeading = document.getElementById("chat-heading");
 let getChosenKind = () => null; // set by initChat: the kind picked on the home screen
-let chat = null; // the open chat: { id, kind, title, startedOn, usedOn, items: [{ who, text, flagged? }] }
+let useStepsInEditor = () => false; // set by initChat: opens the steps editor with these lines; false when it cannot
+let chatBack = null; // set when the chat was opened from a step: { focusAfter } for "Back to my step"
+let chat = null; // the open chat: { id, kind, title, startedOn, usedOn, items: [{ who, text, flagged? }], step?, useAssignment? } (step and useAssignment are in memory only, never saved)
 let chatView = "chat"; // "chat" or "list" (My chats)
 let chatCarry = null; // an older chat offered above a fresh one
 let chatBusy = false;
@@ -29,7 +41,7 @@ let chatRun = 0; // changes on New chat, Back, and Stop, so a late reply is igno
 let chatAbort = null;
 let effortLineShown = false; // the thinking-setting line is shown once per visit to the chat
 let chatSearch = false; // "Search the web" ticked; off at the start of every chat and when a chat is opened
-let chatParts = null; // the pieces on screen: log, input, send, stop, status, carry
+let chatParts = null; // the pieces on screen: log, input, send, stop, status, carry, useHolder
 
 function currentChatHelper() {
   const { services, chosenId } = getAiSettings();
@@ -37,9 +49,48 @@ function currentChatHelper() {
   return helper && isReady(helper) ? helper : null;
 }
 
+// The AI on this device in Talk (design/on-device-ai.md, "Talk"): found once it is turned on.
+const DEVICE_CHOICE = "device-ai";
+let deviceEngine = null;
+
+function refreshDeviceEngine() {
+  if (!loadDeviceAi().on || deviceEngine !== null) return;
+  detectEngine().then((engine) => {
+    deviceEngine = engine;
+  });
+}
+
+function deviceUsable() {
+  return deviceEngine !== null && loadDeviceAi().on;
+}
+
+// Which AI answers in Talk: { device: engine }, { helper }, or null. The device when it is on and either picked
+// in the menu or the only AI that is ready.
+function chatAi() {
+  const helper = currentChatHelper();
+  if (deviceUsable() && (loadDeviceTalk() || !helper)) {
+    return { device: deviceEngine };
+  }
+  return helper ? { helper } : null;
+}
+
 function blankChat(kind) {
   const now = new Date().toISOString();
-  return { id: `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, kind, title: "", startedOn: now, usedOn: now, items: [] };
+  // useAssignment: this chat may send the saved assignment text (until Clear). In memory only.
+  return { id: `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`, kind, title: "", startedOn: now, usedOn: now, items: [], useAssignment: true };
+}
+
+// The assignment text and class saved with the student's steps, or null when there is none. Read when it is
+// shown or sent, so it is always the current work's (design/talk-assignment-context.md).
+function savedAssignment() {
+  const work = loadWork().work;
+  const assignment = normalizeAssignment(work?.assignment);
+  return assignment === "" ? null : { assignment, className: work.classLabel ?? "" };
+}
+
+// What to send with the next message: the saved assignment while this chat is still about it, else nothing extra.
+function aboutToSend() {
+  return chat?.useAssignment === true ? (savedAssignment() ?? {}) : {};
 }
 
 // The kind saved with the student's steps, else the one chosen on the paste screen.
@@ -99,6 +150,7 @@ function showChat() {
 }
 
 function openChatScreen() {
+  chatBack = null;
   resetChat();
   chatSearch = false;
   effortLineShown = false;
@@ -106,7 +158,7 @@ function openChatScreen() {
   chatView = "chat";
   const [recent] = loadChats();
   if (recent && isToday(recent.usedOn)) {
-    chat = { ...recent, items: recent.items.map((item) => ({ ...item })) };
+    chat = { ...recent, items: recent.items.map((item) => ({ ...item })), useAssignment: true };
     chatCarry = null;
   } else {
     chat = blankChat(defaultChatKind());
@@ -116,14 +168,49 @@ function openChatScreen() {
   chatHeading.focus();
 }
 
-function closeChat() {
+function leaveChat() {
   resetChat();
   chat = null;
   chatCarry = null;
   chatParts = null;
+  chatBack = null;
   chatBody.replaceChildren();
+}
+
+function closeChat() {
+  leaveChat();
   showScreen("home");
   document.getElementById("open-chat").focus();
+}
+
+// "Back to my step": the work screen is still as the student left it.
+function backToStep() {
+  const back = chatBack;
+  leaveChat();
+  showScreen("work");
+  back?.focusAfter?.();
+}
+
+// True when a chat about a step can be opened: an AI helper is ready, or the AI on this device is on.
+export function chatReady() {
+  return chatAi() !== null;
+}
+
+// Opens a fresh chat about one step (the Stuck view's "Talk about this step"). The step is kept in memory
+// for this chat only. focusAfter runs when the student comes back.
+export function openChatAboutStep(stepText, kind, focusAfter) {
+  resetChat();
+  chatSearch = false;
+  effortLineShown = false;
+  const [recent] = loadChats();
+  showScreen("chat");
+  chatView = "chat";
+  chat = blankChat(kind ?? defaultChatKind());
+  chat.step = cleanStep(stepText);
+  chatCarry = recent ?? null;
+  chatBack = { focusAfter };
+  showChat();
+  chatHeading.focus();
 }
 
 function openSavedChat(id) {
@@ -138,6 +225,11 @@ function openSavedChat(id) {
   chatView = "chat";
   showChat();
   chatParts.input.focus();
+}
+
+// "Clear": the chat is no longer about the step. A new chat starts; the old one stays in My chats.
+function clearStep() {
+  newChat();
 }
 
 function newChat() {
@@ -190,6 +282,28 @@ function addChatBubble(who, text, extra = {}) {
     chatParts.log.append(chatBubble(who, text));
     chatParts.log.scrollTop = chatParts.log.scrollHeight;
   }
+  refreshUseSteps();
+}
+
+// "Use these as my steps" shows under the chat only while the newest message is an AI reply that is a list.
+function refreshUseSteps() {
+  if (!chatParts) {
+    return;
+  }
+  chatParts.useHolder.replaceChildren();
+  const steps = stepsFromChat(chat.items);
+  if (steps.length === 0) {
+    return;
+  }
+  const use = button(TALK_USE_STEPS, () => {
+    if (!useStepsInEditor(steps, chat.kind)) {
+      setChatStatus(EDITOR_BUSY_LINE);
+      return;
+    }
+    leaveChat(); // the home screen is showing, with the editor open
+  });
+  use.id = "chat-use-steps";
+  chatParts.useHolder.append(use);
 }
 
 // The links under a reply. Titles are text. An address is used only if it is https, and the link opens
@@ -233,9 +347,11 @@ function chatBubble(who, text) {
 function buildChat() {
   chatBody.replaceChildren();
   chatParts = null;
-  const helper = currentChatHelper();
+  const ai = chatAi();
+  const helper = ai !== null; // some AI can answer: a helper or the AI on this device
   const hasSaved = loadChats().length > 0;
-  if (!helper && !hasSaved) {
+  const hasSavedHelper = getAiSettings().services.length > 0;
+  if (!helper && !hasSaved && !hasSavedHelper) {
     chatBody.append(
       el("p", "Add an AI helper in Settings first.", { class: "hint" }),
       button("Open Settings", () => openSettingsScreen(), "primary"),
@@ -252,7 +368,7 @@ function buildChat() {
     );
   } else {
     chatBody.append(
-      el("p", "Add an AI helper in Settings first.", { class: "hint" }),
+      el("p", hasSavedHelper ? "Finish setting up a helper in Settings." : "Add an AI helper in Settings first.", { class: "hint" }),
       el("p", "Your chats are saved on this device only. You can still read them.", { class: "hint" }),
     );
   }
@@ -262,6 +378,30 @@ function buildChat() {
     : el("span");
   carry.hidden = chatCarry === null || chat.items.length > 0;
   chatBody.append(carry);
+
+  const about = aboutLine(chat.step);
+  if (about !== null) {
+    const row = el("p", undefined, { class: "chat-about", id: "chat-about" });
+    row.append(el("span", about), " ");
+    const clear = button(TALK_CLEAR, clearStep, "small");
+    clear.setAttribute("aria-label", `${TALK_CLEAR}: stop talking about this step`);
+    row.append(clear);
+    chatBody.append(row);
+  }
+
+  // "Talking about your assignment": shown only while this chat may send the saved assignment text.
+  const assignmentRow = el("p", undefined, { class: "chat-about", id: "chat-assignment" });
+  assignmentRow.append(el("span", TALKING_ABOUT_ASSIGNMENT), " ");
+  const clearAssignment = button(TALK_CLEAR, () => {
+    chat.useAssignment = false;
+    assignmentRow.remove();
+    drawHelper();
+    chatParts?.input.focus();
+  }, "small");
+  clearAssignment.setAttribute("aria-label", ASSIGNMENT_CLEAR_LABEL);
+  assignmentRow.append(clearAssignment);
+  assignmentRow.hidden = !(chat.useAssignment === true && savedAssignment() !== null);
+  chatBody.append(assignmentRow);
 
   const kinds = el("div", undefined, { class: "kind-buttons", role: "group", "aria-label": "What kind of work is this?" });
   const chatKindButtons = [];
@@ -281,9 +421,12 @@ function buildChat() {
   // in place when another helper is picked, so a half-typed message stays.
   const searchBox = el("div", undefined, { class: "chat-search" });
   const drawHelper = () => {
-    const current = currentChatHelper();
-    if (goesTo && current) {
-      goesTo.textContent = `Your chats are saved on this device only. Your messages go to the AI service ${where(current)}. Don't type your name or anything private. Replies come from an AI, not a person.`;
+    const now = chatAi();
+    const current = now?.helper ?? null;
+    if (goesTo && now?.device) {
+      goesTo.textContent = "Your chats are saved on this device only. The AI runs inside this browser, so your messages stay on this device. Replies come from an AI, not a person.";
+    } else if (goesTo && current) {
+      goesTo.textContent = `Your chats are saved on this device only. Your messages go to the AI service ${where(current)}. Don't type your name or anything private. Replies come from an AI, not a person.${chat.step ? ` ${STEP_SENT_LINE}` : ""}${assignmentRow.isConnected && !assignmentRow.hidden ? ` ${ASSIGNMENT_SENT_LINE}` : ""}`;
     }
     searchBox.replaceChildren();
     searchBox.hidden = !(current && isOpenRouter(current.url));
@@ -300,18 +443,32 @@ function buildChat() {
       );
     }
   };
-  // With more than one ready helper, the same "Which AI helper?" menu as the paste screen. The next message
-  // goes to the one chosen, even in the middle of a chat.
-  const ready = usableServices(getAiSettings().services);
-  if (helper && ready.length > 1) {
+  // The "Which AI helper?" menu shows whenever a helper is saved, so the student can see which AI answers.
+  // A helper that cannot answer yet is listed but disabled, with the reason. The next message goes to the
+  // one chosen, even in the middle of a chat.
+  // The AI on this device is listed too when it is on; picking it changes Talk only (not the chosen helper).
+  const menu = talkHelperMenu(getAiSettings().services, getAiSettings().chosenId);
+  const onDevice = Boolean(ai?.device);
+  if (menu.show || deviceUsable()) {
     const select = el("select", undefined, { id: "chat-helper" });
-    for (const item of ready) {
+    for (const item of menu.options) {
       const option = el("option", item.label, { value: item.id });
-      option.selected = item.id === helper.id;
+      option.disabled = item.disabled;
+      option.selected = item.selected && !onDevice;
+      select.append(option);
+    }
+    if (deviceUsable()) {
+      const option = el("option", "AI on this device", { value: DEVICE_CHOICE });
+      option.selected = onDevice;
       select.append(option);
     }
     select.addEventListener("change", () => {
-      setChosenHelper(select.value);
+      if (select.value === DEVICE_CHOICE) {
+        saveDeviceTalk(true);
+      } else {
+        saveDeviceTalk(false);
+        setChosenHelper(select.value);
+      }
       drawHelper();
     });
     const row = el("p", undefined, { id: "chat-helper-row" });
@@ -339,16 +496,22 @@ function buildChat() {
   if (!helper) {
     actions.append(button("Open Settings", () => openSettingsScreen()));
   }
+  if (chatBack) {
+    actions.append(button(TALK_BACK_TO_STEP, backToStep));
+  }
   actions.append(button("Back to home", closeChat));
   const status = el("p", "", { id: "chat-status", class: "message", role: "status", "aria-live": "polite" });
-  chatBody.append(log, input, actions, status);
-  chatParts = { log, input, send, stop, status, carry };
+  const useHolder = el("div");
+  chatBody.append(log, useHolder, input, actions, status);
+  chatParts = { log, input, send, stop, status, carry, useHolder };
+  addMic(input);
 
   log.append(chatBubble("ai", OPENING_QUESTION));
   for (const item of chat.items) {
     log.append(item.who === "sources" ? sourcesNode(item.links) : chatBubble(item.who, item.text));
   }
   log.scrollTop = log.scrollHeight;
+  refreshUseSteps();
   if (chat.giveBack) {
     input.value = chat.giveBack;
     delete chat.giveBack;
@@ -452,6 +615,7 @@ function takeBackLastMessage() {
   chatParts.log.lastElementChild?.remove();
   giveBackWords(last.text);
   clearTitleIfNoMessage();
+  refreshUseSteps();
 }
 
 function stopChat() {
@@ -471,6 +635,7 @@ async function sendChat() {
   if (chatBusy || !chatParts) {
     return;
   }
+  stopVoice();
   const text = chatParts.input.value.trim();
   if (text === "") {
     return;
@@ -483,7 +648,12 @@ async function sendChat() {
     setChatStatus("Tap the kind of work it is, then send again.");
     return;
   }
-  const service = currentChatHelper();
+  const ai = chatAi();
+  if (ai?.device) {
+    await sendOnDevice(text, ai.device);
+    return;
+  }
+  const service = ai?.helper ?? null;
   setChatBusy(true); // set before waiting for the key, so a quick second tap sends nothing
   const run = (chatRun += 1);
   const key = service ? await readKey(service.id) : null;
@@ -511,7 +681,7 @@ async function sendChat() {
 
   // Settings are read now, so a change made in Settings applies to the next message.
   const mine = loadChatSettings();
-  const result = await askChat(service, key, { kind: chat.kind, guide: guideFor(mine, chat.kind), length: lengthFor(mine, chat.kind), messages: sentMessages(chat.items), search }, chatAbort.signal);
+  const result = await askChat(service, key, { kind: chat.kind, guide: guideFor(mine, chat.kind), length: lengthFor(mine, chat.kind), messages: sentMessages(chat.items), search, step: chat.step ?? "", about: aboutToSend(), aboutMe: loadAbout(), otherReady: hasOtherReady(getAiSettings().services, service.id) }, chatAbort.signal);
   clearTimeout(slowNote);
   if (run !== chatRun) {
     return; // Stop, New chat, or Back was pressed: ignore a late answer
@@ -520,9 +690,18 @@ async function sendChat() {
   chatPending = false;
   setChatStatus("");
 
+  showChatResult(result, service);
+}
+
+// What came back, shown the same way whichever AI answered. service is the helper, or null for the AI on this device.
+function showChatResult(result, service) {
   if (result.error || result.empty) {
     // Nothing usable came back: take the message back out and return the words to the box.
     takeBackLastMessage();
+    if (result.error && chatParts) {
+      setTextWithSaid(chatParts.status, `${result.error} Your message is back in the box.`, result);
+      return;
+    }
     setChatStatus(
       result.error
         ? `${result.error} Your message is back in the box.`
@@ -530,14 +709,28 @@ async function sendChat() {
           ? "The AI ran out of room before answering. Try again, or pick a different AI in Settings. Your message is back in the box."
           : "The AI sent an empty reply. Try again. Your message is back in the box.",
     );
+  } else if (result.repeatedNote) {
+    // The reply repeated the student's own "About how I work" words (or said they struggle): it is not shown as written.
+    addChatBubble("note", TALK_REPEAT_LINE);
+    saveChatAndWarn();
   } else if (result.trustedAdult) {
     // The student's message stays on screen for this visit only: it is not saved, not used in the
     // title, and not sent again with later ones. The adult line is shown and saved.
     chat.items.at(-1).flagged = true;
     addChatBubble("note", TRUSTED_ADULT_LINE);
     saveChatAndWarn();
+  } else if (result.answerRefused) {
+    // The reply looked like finished work. It is not shown or saved. The student's message stays on screen
+    // for this visit only (like the adult-line case): not saved and not sent again with later ones.
+    chat.items.at(-1).flagged = true;
+    addChatBubble("note", HINTS_ONLY_LINE, { flagged: true });
   } else {
     addChatBubble("ai", result.text);
+    // Under this live reply only: a reply in a reopened chat is not asked about again.
+    if (chatParts) {
+      chatParts.log.append(feedbackRow({ move: "chat", what: "the AI's reply", onRate: rate }));
+      chatParts.log.scrollTop = chatParts.log.scrollHeight;
+    }
     if (result.effortRefused && !effortLineShown) {
       effortLineShown = true;
       setChatStatus(effortRefusedLine(service));
@@ -550,8 +743,38 @@ async function sendChat() {
   }
 }
 
+// Talk on this device: the same steps as sendChat, with no key and nothing sent anywhere.
+async function sendOnDevice(text, engine) {
+  setChatBusy(true);
+  const run = (chatRun += 1);
+  chatParts.input.value = "";
+  addChatBubble("you", text);
+  chatPending = true;
+  setChatStatus("Asking the AI on this device...");
+  chatParts.input.focus();
+  const kindLabel = KINDS.find((k) => k.id === chat.kind)?.label ?? "";
+  let result;
+  try {
+    result = await askDeviceChat(engine, { kindLabel, messages: sentMessages(chat.items), step: chat.step ?? "", about: aboutToSend(), aboutMe: loadAbout() }, (percent) => {
+      if (run === chatRun) setChatStatus(`Getting the AI on this device ready... ${percent}%`);
+    });
+  } catch {
+    result = { error: "The AI on this device couldn't start." };
+  }
+  if (run !== chatRun) {
+    return; // Stop, New chat, or Back was pressed: ignore a late answer
+  }
+  setChatBusy(false);
+  chatPending = false;
+  setChatStatus("");
+  showChatResult(result, null);
+}
+
 // getChosenKind says which kind of work the student picked on the home screen.
-export function initChat({ getChosenKind: getter }) {
+export function initChat({ getChosenKind: getter, useSteps }) {
   getChosenKind = getter;
+  useStepsInEditor = useSteps ?? useStepsInEditor;
+  refreshDeviceEngine();
+  onAiChange(refreshDeviceEngine);
   document.getElementById("open-chat").addEventListener("click", openChatScreen);
 }

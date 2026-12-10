@@ -10,6 +10,7 @@ import {
   normalizeServices,
   MAX_SERVICES,
   reasoningFor,
+  defaultEffortFor,
   EFFORTS,
   EFFORT_IGNORED_LINE,
   MUST_THINK_LINE,
@@ -69,6 +70,16 @@ test("an OpenRouter service defaults to openrouter/free, and another service has
   assert.equal(openrouter.model, "openrouter/free");
   const other = addService([], { label: "Other", url: "https://other.example.com" }).list[0];
   assert.equal(other.model, "");
+});
+
+test("a Google service defaults to models/gemma-4-26b-a4b-it; a typed model wins; other hosts are unchanged", () => {
+  const google = addService([], { label: "G", url: "https://generativelanguage.googleapis.com/v1beta/openai" }).list[0];
+  assert.equal(google.model, "models/gemma-4-26b-a4b-it");
+  assert.equal(google.effort, "minimal");
+  const typed = addService([], { label: "G", url: "https://generativelanguage.googleapis.com/v1beta/openai", model: "models/gemini-x" }).list[0];
+  assert.equal(typed.model, "models/gemini-x");
+  assert.equal(addService([], { label: "O", url: "https://other.example.com" }).list[0].model, "");
+  assert.equal(addService([], { label: "OR", url: "https://openrouter.ai/api/v1" }).list[0].model, "openrouter/free");
 });
 
 test("a model name is optional when adding; it is picked from the list later", () => {
@@ -210,10 +221,44 @@ test("loading drops repeated ids, names, or the same AI at the same address, kee
   assert.deepEqual(services.map((s) => s.id), ["a", "d"]);
 });
 
-test("new helpers start on Low effort", () => {
+test("new helpers start on Low effort (Minimal at Google)", () => {
   assert.equal(addService([], { label: "R", url: "https://openrouter.ai/api/v1" }).list[0].effort, "low");
   assert.equal(addService([], { label: "O", url: "https://home.example.com", model: "m" }).list[0].effort, "low");
-  assert.deepEqual(EFFORTS.map((e) => e.label), ["None", "Low", "Medium", "High"]);
+  // Changed on purpose (2026-11-29): Minimal was added to the list of efforts, between None and Low.
+  assert.deepEqual(EFFORTS.map((e) => e.label), ["None", "Minimal", "Low", "Medium", "High"]);
+  assert.equal(addService([], { label: "G", url: "https://generativelanguage.googleapis.com/v1beta/openai" }).list[0].effort, "minimal");
+  assert.equal(defaultEffortFor("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"), "minimal");
+  assert.equal(defaultEffortFor("https://openrouter.ai/api/v1/chat/completions"), "low");
+  assert.equal(defaultEffortFor("not an address"), "low");
+});
+
+test("Google gets only reasoning_effort; None is sent as minimal", () => {
+  const google = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+  for (const effort of ["minimal", "low", "medium", "high"]) {
+    assert.deepEqual(reasoningFor({ url: google, effort }), { reasoning_effort: effort });
+  }
+  assert.deepEqual(reasoningFor({ url: google, effort: "none" }), { reasoning_effort: "minimal" });
+  assert.deepEqual(reasoningFor({ url: google }), { reasoning_effort: "minimal" });
+  assert.deepEqual(reasoningFor({ url: google, effort: "extreme" }), { reasoning_effort: "minimal" });
+  // Other hosts are unchanged.
+  const router = "https://openrouter.ai/api/v1/chat/completions";
+  assert.deepEqual(reasoningFor({ url: router, effort: "minimal" }), { reasoning: { effort: "minimal" } });
+  assert.deepEqual(reasoningFor({ url: "https://home.example.com/v1/chat/completions", effort: "minimal" }), { reasoning: { effort: "minimal" }, reasoning_effort: "minimal" });
+  // A look-alike host does not get the Google treatment.
+  assert.ok("reasoning" in reasoningFor({ url: "https://generativelanguage.googleapis.com.evil.test/v1/chat/completions", effort: "low" }));
+});
+
+test("a saved Google helper keeps its effort; a damaged one becomes Minimal, others Low", () => {
+  const google = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+  const cleaned = normalizeServices({
+    services: [
+      { id: "a", label: "A", url: google, model: "1", effort: "low" },
+      { id: "b", label: "B", url: google, model: "2", effort: "extreme" },
+      { id: "c", label: "C", url: google, model: "3" },
+      { id: "d", label: "D", url: "https://home.example.com/v1/chat/completions", model: "4", effort: 7 },
+    ],
+  });
+  assert.deepEqual(cleaned.services.map((s) => s.effort), ["low", "minimal", "minimal", "low"]);
 });
 
 test("normalizeServices keeps a valid effort, otherwise Low, and drops the old think field", () => {
@@ -249,4 +294,80 @@ test("reasoningFor always sends the effort: OpenRouter one field, others by effo
 test("the refused-setting line depends on the effort", () => {
   assert.equal(effortRefusedLine({ effort: "none" }), MUST_THINK_LINE);
   assert.equal(effortRefusedLine({ effort: "low" }), EFFORT_IGNORED_LINE);
+});
+
+// The "Which AI helper?" menu in Talk.
+const svc = (id, label, extra = {}) => ({ id, label, url: "https://x.example.test/v1/chat/completions", model: "m", keyReady: true, checked: true, ...extra });
+
+test("talkHelperMenu: no helpers means no menu", async () => {
+  const { talkHelperMenu } = await import("../../js/logic/ai-services.js");
+  assert.deepEqual(talkHelperMenu([], null), { options: [], selectedId: null, show: false, finishInSettings: false });
+  assert.equal(talkHelperMenu(undefined, null).show, false);
+});
+
+test("talkHelperMenu: one ready helper is listed and selected", async () => {
+  const { talkHelperMenu } = await import("../../js/logic/ai-services.js");
+  const menu = talkHelperMenu([svc("a", "One")], null);
+  assert.equal(menu.show, true);
+  assert.equal(menu.selectedId, "a");
+  assert.deepEqual(menu.options, [{ id: "a", label: "One", disabled: false, selected: true }]);
+  assert.equal(menu.finishInSettings, false);
+});
+
+test("talkHelperMenu: unready helpers are disabled with the reason", async () => {
+  const { talkHelperMenu } = await import("../../js/logic/ai-services.js");
+  const menu = talkHelperMenu([svc("a", "NoKey", { keyReady: false }), svc("b", "NoAi", { model: "" }), svc("c", "Neither", { keyReady: false, model: "" }), svc("d", "Fine")], "d");
+  assert.deepEqual(menu.options.map((o) => [o.label, o.disabled, o.selected]), [
+    ["NoKey (needs a key)", true, false],
+    ["NoAi (needs an AI picked)", true, false],
+    ["Neither (needs a key and an AI picked)", true, false],
+    ["Fine", false, true],
+  ]);
+});
+
+test("talkHelperMenu: only unready helpers selects nothing and asks to finish in Settings", async () => {
+  const { talkHelperMenu } = await import("../../js/logic/ai-services.js");
+  const menu = talkHelperMenu([svc("a", "One", { keyReady: false })], "a");
+  assert.equal(menu.selectedId, null);
+  assert.equal(menu.finishInSettings, true);
+  assert.equal(menu.options[0].selected, false);
+});
+
+test("talkHelperMenu: a chosen helper that is not ready is not replaced by another", async () => {
+  const { talkHelperMenu } = await import("../../js/logic/ai-services.js");
+  const menu = talkHelperMenu([svc("a", "One", { model: "" }), svc("b", "Two")], "a");
+  assert.equal(menu.selectedId, null);
+  assert.equal(menu.finishInSettings, true);
+});
+
+test("talkHelperMenu: duplicate labels and damaged entries do not break it", async () => {
+  const { talkHelperMenu } = await import("../../js/logic/ai-services.js");
+  const menu = talkHelperMenu([svc("a", "Same"), null, { label: "no id" }, svc("b", "Same"), 5], null);
+  assert.deepEqual(menu.options.map((o) => o.label), ["Same", "Same (2)"]);
+  assert.equal(menu.selectedId, "a");
+});
+
+const GOOGLE_CHAT = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+
+test("Google's Gemini base address gets the chat path, with or without a trailing slash", () => {
+  assert.equal(chatAddress("https://generativelanguage.googleapis.com/v1beta/openai"), GOOGLE_CHAT);
+  assert.equal(chatAddress("https://generativelanguage.googleapis.com/v1beta/openai/"), GOOGLE_CHAT);
+  assert.equal(chatAddress(GOOGLE_CHAT), GOOGLE_CHAT);
+  assert.equal(chatAddress("https://generativelanguage.googleapis.com/v1beta/openai/?key=x#top"), GOOGLE_CHAT);
+});
+
+test("the Google path is accepted for Google's host only", () => {
+  assert.equal(chatAddress("https://home.example.com/v1beta/openai"), null);
+  assert.equal(chatAddress("https://generativelanguage.googleapis.com.evil.example/v1beta/openai"), null);
+});
+
+test("Google's native addresses are still refused", () => {
+  assert.equal(chatAddress("https://generativelanguage.googleapis.com/v1beta/models/gemini-x:generateContent"), null);
+  assert.equal(chatAddress("https://generativelanguage.googleapis.com/v1beta/models"), null);
+  assert.equal(chatAddress("https://generativelanguage.googleapis.com/v1beta"), null);
+});
+
+test("the Google model list address comes from the expanded address, and models/ ids are read as typed", () => {
+  assert.equal(modelsAddress(chatAddress("https://generativelanguage.googleapis.com/v1beta/openai")), "https://generativelanguage.googleapis.com/v1beta/openai/models");
+  assert.deepEqual(readModelIds({ object: "list", data: [{ id: "models/gemini-a" }, { id: "gemini-b" }] }), ["models/gemini-a", "gemini-b"]);
 });

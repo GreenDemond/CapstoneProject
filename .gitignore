@@ -3,13 +3,27 @@ node_modules/
 playwright-report/
 test-results/
 
+# Built by npm run build:site; what gets deployed
+site/
+
 # Secrets never go in the repository (DECISIONS.md T11)
 .env
 .dev.vars
+gemini-key
 
 # The first web-app attempt (React and TypeScript) is not part of the project.
 # Kept on disk until Ben decides whether to delete it.
 web-app/
 
+# Temporary Playwright configs made by the isolated test runner
+*.tmp.config.js
+
 # macOS
 .DS_Store
+lab-test.tar.gz
+
+# Copied from node_modules by scripts/copy-vendor.mjs (design/on-device-ai.md)
+js/vendor/
+
+# Prompt eval results (replies only, never a key): scripts/prompt-eval.mjs
+eval-results/

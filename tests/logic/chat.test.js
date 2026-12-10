@@ -14,7 +14,7 @@ test("rules come first, the guide sits in a marked block, and the key rules are 
   assert.match(system.split("\n\n").at(-1), /never the answer/);
   assert.match(system, /End of the student's preferences\./);
   assert.match(system.split("\n\n").at(-1), /TRUSTED_ADULT/);
-  assert.match(system, /Kind of work: essay/);
+  assert.match(system, /Kind of work: Essay/);
 });
 
 test("the rules say hints only, plain text, kind, and the trusted-adult word", () => {
@@ -157,4 +157,12 @@ test("missing or odd annotations give no sources and never crash", () => {
     assert.deepEqual(readChatReply({ choices: [{ message: { content: "Hi", annotations } }] }).sources, []);
   }
   assert.deepEqual(readChatReply({ choices: [{ message: { content: "Hi" } }] }).sources, []);
+});
+
+test("cleanGuide removes invisible characters: soft hyphen, zero-width, bidi controls and tag characters", async () => {
+  const { cleanGuide, stripInvisible } = await import("../../js/logic/chat.js");
+  const hidden = "ok\u00AD\u200Bay\u200E\u200F\u2060\uFEFF \u202Aa\u202E\u2066b\u2069 \u{E0041}\u{E007F}end";
+  assert.equal(stripInvisible(hidden), "okay ab end");
+  assert.equal(cleanGuide(hidden), "okay ab end");
+  assert.equal(cleanGuide("Caf\u00e9 \u{1F600} stays"), "Caf\u00e9 \u{1F600} stays"); // ordinary text and emoji are kept
 });

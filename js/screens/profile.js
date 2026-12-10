@@ -2,8 +2,10 @@
 // Nothing is shared, and nothing is judged.
 import { GOAL_KEYS, MAX_TEXT, emptyProfile, setGoals, addNote, deleteNote, notesNewestFirst } from "../logic/profile.js";
 import { loadProfileState, saveProfile } from "../storage.js";
+import { syncNotes } from "../learner.js";
 import { el, button, labelled, announce } from "../ui/dom.js";
 import { showScreen } from "../ui/screens.js";
+import { addMic } from "../voice.js";
 import { dayKey } from "../ui/helpers.js";
 
 const profileBody = document.getElementById("profile-body");
@@ -45,7 +47,7 @@ function typedValues() {
 }
 function renderProfile(draft = { goals: profile.goals, noteDraft: "" }) {
   profileBody.replaceChildren();
-  profileBody.append(button("Back to home", backFromProfile));
+  profileBody.append(button("Back to home", backFromProfile, "quiet"));
 
   if (loadStatus === "recovered") {
     profileBody.append(el("p", "Something in your saved data couldn't be read, so we started fresh. A copy was kept.", { class: "message" }));
@@ -59,7 +61,9 @@ function renderProfile(draft = { goals: profile.goals, noteDraft: "" }) {
     const box = el("textarea", undefined, { id: `goal-${key}`, rows: "2", maxlength: String(MAX_TEXT), "aria-describedby": `hint-${key}` });
     box.value = draft.goals[key] ?? "";
     box.addEventListener("input", markDirty);
-    profileBody.append(...labelled(GOAL_LABELS[key], box, `goal-${key}`), el("p", GOAL_HINTS[key], { class: "hint", id: `hint-${key}` }));
+    profileBody.append(...labelled(GOAL_LABELS[key], box, `goal-${key}`));
+    addMic(box);
+    profileBody.append(el("p", GOAL_HINTS[key], { class: "hint", id: `hint-${key}` }));
   }
 
   profileBody.append(el("h3", "What got in the way?"));
@@ -69,6 +73,7 @@ function renderProfile(draft = { goals: profile.goals, noteDraft: "" }) {
   noteBox.value = draft.noteDraft ?? "";
   noteBox.addEventListener("input", markDirty); // a note typed alone must not be lost on Back
   profileBody.append(...labelled("Note", noteBox, "note-text"));
+  addMic(noteBox);
   profileBody.append(button("Add note", addNoteFromBox));
 
   const list = el("ul", undefined, { class: "notes" });
@@ -96,7 +101,7 @@ function renderProfile(draft = { goals: profile.goals, noteDraft: "" }) {
   } else {
     profileBody.append(button("Clear my profile", () => { clearAsked = true; renderProfile(typedValues()); }));
   }
-  profileBody.append(button("Back to home", backFromProfile));
+  profileBody.append(button("Back to home", backFromProfile, "quiet"));
 }
 
 function markDirty() {
@@ -127,6 +132,7 @@ function saveAll() {
   const { goals, noteDraft } = typedValues();
   profile = setGoals(profile, goals);
   const saved = saveProfile(profile);
+  if (saved) syncNotes(); // the record's note lines follow the saved notes
   // A note still in the box is not part of the save: say so, and keep warning on Back.
   const noteWaiting = noteDraft.trim() !== "";
   dirty = !saved || noteWaiting;
@@ -143,6 +149,7 @@ function clearEverything() {
   profile = emptyProfile();
   clearAsked = false;
   const saved = saveProfile(profile);
+  if (saved) syncNotes();
   dirty = false;
   if (saved) loadStatus = "ok";
   saveMessage = saved ? "Your profile is cleared." : "Couldn't save in this browser.";
@@ -170,5 +177,23 @@ function backFromProfile() {
   openProfile.focus();
 }
 export function initProfile() {
+  syncNotes(); // notes saved before the record existed get their lines
   openProfile.addEventListener("click", openProfileScreen);
+}
+
+// For What the app remembers (design/looking-back-w6.md): the notes, and a delete that saves at once.
+export function profileNotes() {
+  return notesNewestFirst(profile);
+}
+
+// Returns true only if the browser confirmed the save. On failure the note stays.
+export function deleteProfileNote(id) {
+  const before = profile;
+  profile = deleteNote(profile, id);
+  if (saveProfile(profile)) {
+    syncNotes();
+    return true;
+  }
+  profile = before;
+  return false;
 }

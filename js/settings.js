@@ -3,7 +3,7 @@
 // (draftKey) during setup, never in a form, a stored list, a message, or the log.
 import { loadAiSettings, saveAiSettings } from "./storage.js";
 import { keyStoreAvailable, saveKey, hasKey, deleteKey, readKey } from "./keystore.js";
-import { addService, removeService, inUseHelper, isReady, modelsAddress, readModelIds, hostOf, modelTaken, nameTaken, MAX_LABEL, DUPLICATE_HELPER, NAME_TAKEN, EFFORTS, DEFAULT_EFFORT } from "./logic/ai-services.js";
+import { addService, removeService, inUseHelper, isReady, modelsAddress, readModelIds, hostOf, modelTaken, nameTaken, MAX_LABEL, DUPLICATE_HELPER, NAME_TAKEN, EFFORTS, defaultEffortFor } from "./logic/ai-services.js";
 import { checkKey, keyHint, maskedKey } from "./logic/ai-key.js";
 import {
   helperStatus,
@@ -19,10 +19,27 @@ import {
   stepToFix,
   setupMessage,
   isOpenRouter,
+  isGoogle,
+  GEMMA_HINT,
+  isGooglePreset,
+  presetName,
+  GEMINI_STEPS,
+  GEMINI_LINK_TEXT,
+  GEMINI_LINK_HINT,
+  GEMINI_RENAMED,
+  GEMINI_BLOCKED,
+  GEMINI_PRIVACY,
+  GOOGLE_KEY_PAGE,
+  googleEffortHint,
 } from "./logic/settings-flow.js";
 import { testService, listModels } from "./ai-direct.js";
 import { announce } from "./ui/dom.js";
+import { setTextWithSaid } from "./ui/service-said.js";
+import { hasOtherReady } from "./logic/service-failure.js";
 import { renderTalkSettings } from "./chat-settings.js";
+import { renderMoveSection, resetHelpersFile, clearTypedPassphrases } from "./settings-helpers-file.js";
+import { renderDeviceAiSection } from "./device-ai-settings.js";
+import { renderVoiceSection } from "./voice-settings.js";
 
 let aiSettings = loadAiSettings();
 const listeners = [];
@@ -100,9 +117,10 @@ function show(name) {
   }
 }
 
-function setMessage(text) {
+function setMessage(text, detail = null) {
   if (msgEl) {
-    announce(msgEl, text);
+    const node = msgEl;
+    requestAnimationFrame(() => setTextWithSaid(node, text, detail));
   }
 }
 
@@ -146,6 +164,12 @@ async function renderList(message = "", focusSelector = null) {
     heading,
     el("p", { class: "hint", text: "An AI helper can suggest steps for your assignment. It's optional. Without one, you still get the built-in steps." }),
   );
+  const deviceSection = el("div", { id: "device-ai", class: "device-ai" });
+  root.append(deviceSection);
+  renderDeviceAiSection(deviceSection, notify);
+  const voiceSection = el("div", { id: "voice-settings", class: "voice-settings" });
+  root.append(voiceSection);
+  renderVoiceSection(voiceSection);
 
   const inUse = inUseHelper(aiSettings.services, aiSettings.chosenId);
   const cards = el("ul", { class: "helper-cards" });
@@ -178,6 +202,21 @@ async function renderList(message = "", focusSelector = null) {
     el("p", { class: "hint", text: "Talk it through can follow your own guide for how the AI talks." }),
     el("p", {}, button("How the AI talks", () => { show("talk"); renderTalkSettings(views.talk, () => renderList("", "#open-talk")); }, { id: "open-talk" })),
   );
+  const move = el("div", { id: "helpers-move" });
+  root.append(move);
+  renderMoveSection(move, {
+    getSettings: () => aiSettings,
+    // Saves the list; true only if it was saved. The chosen helper is whatever it already was.
+    commitSettings: (next) => {
+      if (!persist(next)) {
+        return false;
+      }
+      aiSettings = next;
+      notify();
+      return true;
+    },
+    done: (text) => renderList(text, "#add-helper"),
+  });
   const live = el("p", { class: "setup-message", role: "status", "aria-live": "polite" });
   root.append(live);
   announce(live, message);
@@ -198,6 +237,7 @@ export function openSettingsScreen() {
 
 function closeSettings() {
   endFlow();
+  resetHelpersFile();
   showScreen("home");
   openButton.focus();
 }
@@ -215,6 +255,7 @@ function startFlow(mode, item) {
     address: "",
     model: item?.model ?? "",
     label: item?.label ?? "",
+    autoName: false, // true while the name is the automatic "Gemini" or "Gemma", so switching service can clear it
     name: "", // the name typed on the pick step (add only); blank means automatic
     keyHint: item?.keyHint ?? "",
     path,
@@ -321,6 +362,8 @@ function renderServiceStep() {
     { class: "choices" },
     el("legend", { class: "visually-hidden", text: "Which service?" }),
     radioOption("service-openrouter", "OpenRouter", "A popular service with many AIs. You need a key. An adult may need to make the account.", flow.provider === "openrouter"),
+    radioOption("service-gemma", "Google Gemma", GEMMA_HINT, flow.provider === "gemma"),
+    radioOption("service-gemini", "Google Gemini", "Google's AI. Needs a key from your Google account.", flow.provider === "google"),
     radioOption("service-other", "Another service", "An AI on a computer or service you already have.", flow.provider === "other"),
   );
   const addressInput = el("input", { id: "flow-address", type: "text", autocomplete: "off", spellcheck: "false", value: flow.address });
@@ -328,7 +371,7 @@ function renderServiceStep() {
     "div",
     { id: "address-row" },
     el("label", { for: "flow-address", text: "Its web address" }),
-    el("p", { class: "hint", text: "It looks like http://my-computer:8080 or https://example.com." }),
+    el("p", { class: "hint", text: "It looks like http://my-computer:8080, https://example.com or https://generativelanguage.googleapis.com/v1beta/openai." }),
     addressInput,
     el("p", { id: "http-note", class: "hint reserved" }),
   );
@@ -350,7 +393,15 @@ function renderServiceStep() {
 
   navButtons(actions, {
     onNext: () => {
-      const provider = body.querySelector("#service-openrouter").checked ? "openrouter" : body.querySelector("#service-other").checked ? "other" : null;
+      const provider = body.querySelector("#service-openrouter").checked
+        ? "openrouter"
+        : body.querySelector("#service-gemini").checked
+          ? "google"
+          : body.querySelector("#service-gemma").checked
+            ? "gemma"
+            : body.querySelector("#service-other").checked
+            ? "other"
+            : null;
       if (!provider) {
         setMessage("Pick one first.");
         return;
@@ -364,8 +415,21 @@ function renderServiceStep() {
       if (flow.url && result.url !== flow.url) {
         dropKey(); // a key (typed or reused) belongs to the old address and must never go to a new one
       }
+      if (flow.mode === "add" && flow.provider !== provider) {
+        // A new choice starts the pick over, so Gemini's model never carries into Gemma (or the other way).
+        flow.pick = "";
+        flow.model = "";
+        flow.models = null;
+      }
       flow.provider = provider;
       flow.url = result.url;
+      if (isGooglePreset(provider) && (flow.name === "" || flow.autoName)) {
+        flow.name = presetName(provider);
+        flow.autoName = true;
+      } else if (!isGooglePreset(provider) && flow.autoName) {
+        flow.name = "";
+        flow.autoName = false;
+      }
       nextStep();
     },
   });
@@ -444,8 +508,43 @@ function renderKeyStep() {
       body.append(reuse);
     }
   }
+  // With a saved Google key to reuse (Gemini and Gemma share one key) the get-a-key steps are left out.
+  const haveDonor = body.querySelector("#key-reuse") !== null;
+  const keyHelp = isGoogle(flow.url)
+    ? el(
+        "div",
+        { id: "gemini-steps" },
+        ...(haveDonor
+          ? []
+          : [
+              el("p", { text: "Get a key from Google in 3 steps:" }),
+              el(
+                "ol",
+                {},
+                el(
+                  "li",
+                  {},
+                  el("span", { text: `${GEMINI_STEPS[0]} ` }),
+                  el("a", { href: GOOGLE_KEY_PAGE, target: "_blank", rel: "noopener noreferrer", text: GEMINI_LINK_TEXT }),
+                  el("span", { class: "hint", text: ` ${GEMINI_LINK_HINT}` }),
+                ),
+                el("li", { text: GEMINI_STEPS[1] }),
+                el("li", { text: GEMINI_STEPS[2] }),
+              ),
+              el("p", { class: "hint", text: GEMINI_RENAMED }),
+            ]),
+        el("p", { class: "hint", id: "gemini-blocked", text: GEMINI_BLOCKED }),
+        el("p", { class: "hint", id: "gemini-privacy", text: GEMINI_PRIVACY }),
+      )
+    : null;
+  if (keyHelp && keyInput) {
+    // The steps come before the key box, so they are read first.
+    keyInput.closest(".key-row").previousElementSibling.before(keyHelp);
+  } else if (keyHelp) {
+    body.append(keyHelp);
+  }
   body.append(
-    el("details", {}, el("summary", { text: "Where do I get a key?" }), el("p", { class: "hint", text: "Ask the adult who manages the AI account. Or make one at openrouter.ai, which needs an adult." })),
+    ...(keyHelp ? [] : [el("details", {}, el("summary", { text: "Where do I get a key?" }), el("p", { class: "hint", text: "Ask the adult who manages the AI account. Or make one at openrouter.ai, which needs an adult." }))]),
     el(
       "details",
       {},
@@ -539,6 +638,9 @@ function renderPickStep() {
       const model = name.slice(0, 100);
       if (nameInput) {
         flow.name = nameInput.value.trim();
+        if (flow.name !== presetName(flow.provider)) {
+          flow.autoName = false;
+        }
         if (flow.name !== "" && nameTaken(aiSettings.services, flow.name)) {
           setMessage(NAME_TAKEN);
           nameInput.focus();
@@ -576,7 +678,7 @@ function renderPickStep() {
     }
     flow.models = result.models;
     status.textContent = "";
-    const preselected = defaultModel(flow.url, result.models, flow.model);
+    const preselected = defaultModel(flow.url, result.models, flow.model, flow.provider);
     flow.pick = flow.pick || preselected;
     drawChoices(choices, orderModels(result.models, preselected), () => {
       typed.value = "";
@@ -629,7 +731,7 @@ async function renderCheckStep() {
   if (!key) {
     result = { ok: false, kind: "key" };
   } else {
-    result = await testService({ url: flow.url, model: flow.model, effort: service(flow.serviceId)?.effort ?? DEFAULT_EFFORT }, key, controller?.signal);
+    result = await testService({ url: flow.url, model: flow.model, effort: service(flow.serviceId)?.effort ?? defaultEffortFor(flow.url) }, key, controller?.signal);
   }
   if (mine !== token) {
     return;
@@ -648,7 +750,7 @@ async function renderCheckStep() {
     return;
   }
   flow.lastKind = result.kind;
-  setMessage(setupMessage(result.kind));
+  setMessage(setupMessage(result.kind, flow.url, hasOtherReady(aiSettings.services, flow.serviceId)), result);
   const retry = button("Try again", () => goStep("check"), { primary: true, id: "flow-retry" });
   actions.append(retry);
   const fixStep = stepToFix(result.kind);
@@ -839,9 +941,13 @@ function renderManage(focusSelector = null) {
   }
 
   {
-    const labels = { none: "None (fastest)", low: "Low", medium: "Medium", high: "High (slowest, uses more credit)" };
+    const google = isGoogle(item.url);
+    const labels = google
+      ? { none: "None (same as Minimal)", minimal: "Minimal (fastest)", low: "Low", medium: "Medium", high: "High (slowest)" }
+      : { none: "None (fastest)", minimal: "Minimal", low: "Low", medium: "Medium", high: "High (slowest, uses more credit)" };
     const pick = el("select", { id: "effort-pick" });
-    for (const { value } of EFFORTS) {
+    // Other services keep their four choices; Minimal is shown there only if a helper already has it.
+    for (const { value } of EFFORTS.filter((e) => google || e.value !== "minimal" || item.effort === "minimal")) {
       pick.append(el("option", { value, text: labels[value], selected: value === item.effort }));
     }
     pick.addEventListener("change", () => {
@@ -851,7 +957,7 @@ function renderManage(focusSelector = null) {
       setMessage("Saved.");
     });
     root.append(
-      el("div", { class: "manage-row" }, el("p", {}, el("label", { for: "effort-pick", text: "How hard should the AI think?" }), " ", pick), el("p", { class: "hint", text: "Low is a good balance. Not every AI supports this; if it doesn't, it uses its own setting." })),
+      el("div", { class: "manage-row" }, el("p", {}, el("label", { for: "effort-pick", text: "How hard should the AI think?" }), " ", pick), el("p", { class: "hint", text: google ? googleEffortHint(item.model) : "Low is a good balance. Not every AI supports this; if it doesn't, it uses its own setting." })),
     );
   }
 
@@ -902,7 +1008,7 @@ async function testAgain(item) {
     manage = { id: item.id, mode: null, message: "It works." };
     renderManage("#test-again");
   } else {
-    setMessage(setupMessage(result.kind));
+    setMessage(setupMessage(result.kind, item.url, hasOtherReady(aiSettings.services, item.id)), result);
   }
 }
 
@@ -924,10 +1030,12 @@ export function initSettings({ screen: screenEl, showScreen: showScreenFn, openB
   // Leaving the page or hiding the tab drops the key and hides a shown key.
   window.addEventListener("pagehide", () => {
     dropKey();
+    resetHelpersFile();
     abortRequest();
   });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
+      clearTypedPassphrases();
       const input = document.getElementById("flow-key");
       if (input) {
         input.type = "password";

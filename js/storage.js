@@ -3,9 +3,23 @@
 // key and the app starts fresh. Nothing here ever throws to the screen.
 import { emptyProfile, normalizeProfile } from "./logic/profile.js";
 import { normalizeServices } from "./logic/ai-services.js";
+import { normalizeAssignment } from "./logic/assignment.js";
 import { normalizeWork } from "./logic/work.js";
+import { normalizeClassLabel } from "./logic/class-label.js";
+import { normalizeHandledOn } from "./logic/return-visit.js";
+import { normalizeParked, normalizeRecall } from "./logic/work-extras.js";
+import { normalizeMoments, normalizeHelps } from "./logic/looking-back.js";
+import { normalizeBlockAnswers } from "./logic/block-length.js";
+import { normalizeIntake } from "./logic/focus-intake.js";
+import { normalizeReflections } from "./logic/reflection.js";
+import { normalizeCourses } from "./logic/courses.js";
 import { normalizeChatSettings } from "./logic/chat-settings.js";
 import { normalizeChats } from "./logic/chat-store.js";
+import { normalizeAbout } from "./logic/about-me.js";
+import { normalizeCalendarItems, normalizeCounts } from "./logic/calendar.js";
+import { normalizeDeviceAi } from "./logic/device-ai.js";
+import { normalizeVoice, voiceToSave } from "./logic/voice.js";
+import { normalizeLearner, recordToSave, emptyRecord } from "./logic/learner-record.js";
 
 export const STORAGE_KEY = "focusapp.v1";
 export const BACKUP_KEY = "focusapp.v1.backup";
@@ -156,32 +170,7 @@ export function loadCalendarItems(storage = defaultStorage()) {
     return [];
   }
   try {
-    const items = readSection(storage, "calendar")?.items;
-    if (!Array.isArray(items)) {
-      return [];
-    }
-    // Keep only items that have the expected shape; drop the rest one by one.
-    return items
-      .filter((item) => {
-        if (!item || typeof item.id !== "string" || typeof item.title !== "string") return false;
-        if (item.kind === "event") {
-          return /^\d{4}-\d{2}-\d{2}$/.test(item.start ?? "") && /^\d{4}-\d{2}-\d{2}$/.test(item.end ?? "");
-        }
-        return typeof item.due === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(item.due);
-      })
-      .map((item) => ({
-        id: item.id,
-        title: item.title,
-        kind: item.kind === "event" ? "event" : "task",
-        ...(item.kind === "event" ? { start: item.start, end: item.end } : { due: item.due }),
-        notes: typeof item.notes === "string" ? item.notes : "",
-        links: Array.isArray(item.links)
-          ? item.links.filter((link) => typeof link === "string" && link.startsWith("https://"))
-          : [],
-        category: ["school", "personal", "family", "friends", "other"].includes(item.category) ? item.category : "other",
-        status: ["open", "in progress", "completed"].includes(item.status) ? item.status : "open",
-        completedOn: typeof item.completedOn === "string" ? item.completedOn : null,
-      }));
+    return normalizeCalendarItems(readSection(storage, "calendar")?.items);
   } catch {
     return [];
   }
@@ -198,13 +187,7 @@ export function loadCompletionCounts(storage = defaultStorage()) {
     return {};
   }
   try {
-    const counts = readSection(storage, "calendar")?.counts;
-    if (!counts || typeof counts !== "object") {
-      return {};
-    }
-    return Object.fromEntries(
-      Object.entries(counts).filter(([day, n]) => /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isInteger(n) && n > 0),
-    );
+    return normalizeCounts(readSection(storage, "calendar")?.counts);
   } catch {
     return {};
   }
@@ -232,6 +215,72 @@ export function saveAiSettings(settings, storage = defaultStorage()) {
   return saveSection("ai", { services: settings.services, chosenId: settings.chosenId }, storage);
 }
 
+// Screen preferences. For now only whether the good-step card is hidden for good (design/step-count-w2.md).
+// Anything that is not exactly true loads as false (the card is shown).
+export function loadStepTipsHidden(storage = defaultStorage()) {
+  if (!storage) {
+    return false;
+  }
+  try {
+    return readSection(storage, "tips")?.stepTipsHidden === true;
+  } catch {
+    return false;
+  }
+}
+
+export function saveStepTipsHidden(hidden, storage = defaultStorage()) {
+  return saveSection("tips", hidden === true ? { stepTipsHidden: true } : null, storage);
+}
+
+// Whether the weekly look-back shows the student's goal ("Show my goal here", design/reflection-ai-reply.md). On unless it
+// was turned off: anything that is not exactly false loads as on. Only the off state is stored.
+export function loadShowGoal(storage = defaultStorage()) {
+  if (!storage) {
+    return true;
+  }
+  try {
+    return readSection(storage, "lookbackGoal")?.show !== false;
+  } catch {
+    return true;
+  }
+}
+
+export function saveShowGoal(show, storage = defaultStorage()) {
+  return saveSection("lookbackGoal", show === false ? { show: false } : null, storage);
+}
+
+// "Use my goal in the AI's reply" (the iPhone's sendGoalToAI): off unless exactly true was saved. Only on is stored.
+export function loadSendGoal(storage = defaultStorage()) {
+  if (!storage) {
+    return false;
+  }
+  try {
+    return readSection(storage, "lookbackGoalAi")?.send === true;
+  } catch {
+    return false;
+  }
+}
+
+export function saveSendGoal(send, storage = defaultStorage()) {
+  return saveSection("lookbackGoalAi", send === true ? { send: true } : null, storage);
+}
+
+// Whether the first-visit welcome note was hidden (design/tabs-w3.md). Anything that is not exactly true loads as not seen.
+export function loadWelcomeSeen(storage = defaultStorage()) {
+  if (!storage) {
+    return false;
+  }
+  try {
+    return readSection(storage, "welcome")?.seen === true;
+  } catch {
+    return false;
+  }
+}
+
+export function saveWelcomeSeen(storage = defaultStorage()) {
+  return saveSection("welcome", { seen: true }, storage);
+}
+
 // The student's steps and progress, in their own section. Pass null to clear them.
 // Returns { work, savedOn } (work is null when nothing usable is saved).
 export function loadWork(storage = defaultStorage()) {
@@ -248,7 +297,205 @@ export function loadWork(storage = defaultStorage()) {
 }
 
 export function saveWork(work, savedOn = new Date().toISOString(), storage = defaultStorage()) {
-  return saveSection("work", work === null ? null : { steps: work.steps, nextId: work.nextId, savedOn, ...(work.kind ? { kind: work.kind } : {}) }, storage);
+  return saveSection("work", work === null ? null : { steps: work.steps, nextId: work.nextId, savedOn, ...(work.kind ? { kind: work.kind } : {}), ...(normalizeClassLabel(work.classLabel) ? { classLabel: normalizeClassLabel(work.classLabel) } : {}), ...(normalizeAssignment(work.assignment) ? { assignment: normalizeAssignment(work.assignment) } : {}) }, storage);
+}
+
+// The day the weekly look-back card was last dealt with (Take a look, Not now, or the first visit).
+// Loads as "" when nothing usable is saved. Only a date is kept (design/class-and-return-w11.md).
+export function loadLookbackCardDate(nowMs = Date.now(), storage = defaultStorage()) {
+  if (!storage) {
+    return "";
+  }
+  try {
+    return normalizeHandledOn(readSection(storage, "lookbackCard")?.on, nowMs);
+  } catch {
+    return "";
+  }
+}
+
+export function saveLookbackCardDate(iso, storage = defaultStorage()) {
+  return saveSection("lookbackCard", { on: iso }, storage);
+}
+
+// After "Delete everything" the page reloads once. That one load must not write the look-back date again,
+// so nothing is left saved. The next visit starts the week as usual. Held in sessionStorage only.
+const NO_CLOCK_KEY = "focusapp-no-clock";
+
+export function skipNextLookbackClock() {
+  try {
+    globalThis.sessionStorage.setItem(NO_CLOCK_KEY, "1");
+  } catch {
+    // Only a courtesy: without it the date is written again, which holds no student text.
+  }
+}
+
+export function takeSkipLookbackClock() {
+  try {
+    const skip = globalThis.sessionStorage.getItem(NO_CLOCK_KEY) === "1";
+    globalThis.sessionStorage.removeItem(NO_CLOCK_KEY);
+    return skip;
+  } catch {
+    return false;
+  }
+}
+
+// Thoughts the student parked during work, and their own recall answers (design/work-extras-w4.md).
+// Each loads as an empty list when nothing usable is saved. An empty list removes the section.
+export function loadParked(storage = defaultStorage()) {
+  if (!storage) {
+    return [];
+  }
+  try {
+    return normalizeParked(readSection(storage, "parked"));
+  } catch {
+    return [];
+  }
+}
+
+export function saveParked(items, storage = defaultStorage()) {
+  return saveSection("parked", items.length === 0 ? null : items, storage);
+}
+
+export function loadRecall(storage = defaultStorage()) {
+  if (!storage) {
+    return [];
+  }
+  try {
+    return normalizeRecall(readSection(storage, "recall"));
+  } catch {
+    return [];
+  }
+}
+
+export function saveRecall(items, storage = defaultStorage()) {
+  return saveSection("recall", items.length === 0 ? null : items, storage);
+}
+
+// Looking back (design/looking-back-w6.md): one entry per finished step (kept only as counts) and the
+// "did that help" marks. Each loads as an empty list when nothing usable is saved; an empty list removes the section.
+export function loadMoments(storage = defaultStorage()) {
+  if (!storage) {
+    return [];
+  }
+  try {
+    return normalizeMoments(readSection(storage, "moments"));
+  } catch {
+    return [];
+  }
+}
+
+export function saveMoments(items, storage = defaultStorage()) {
+  return saveSection("moments", items.length === 0 ? null : items, storage);
+}
+
+export function loadHelps(storage = defaultStorage()) {
+  if (!storage) {
+    return [];
+  }
+  try {
+    return normalizeHelps(readSection(storage, "helps"));
+  } catch {
+    return [];
+  }
+}
+
+export function saveHelps(items, storage = defaultStorage()) {
+  return saveSection("helps", items.length === 0 ? null : items, storage);
+}
+
+// How the student said each countdown length felt (design/during-a-step-w12.md). Loads as an empty list
+// when nothing usable is saved. An empty list removes the section.
+export function loadBlockAnswers(storage = defaultStorage()) {
+  if (!storage) {
+    return [];
+  }
+  try {
+    return normalizeBlockAnswers(readSection(storage, "blocks"));
+  } catch {
+    return [];
+  }
+}
+
+export function saveBlockAnswers(items, storage = defaultStorage()) {
+  return saveSection("blocks", items.length === 0 ? null : items, storage);
+}
+
+// The four "How I like to work" picks (design/intake-saved.md). Loads as null ("no answers") when nothing
+// usable is saved. Null removes the section.
+export function loadIntake(storage = defaultStorage()) {
+  if (!storage) {
+    return null;
+  }
+  try {
+    return normalizeIntake(readSection(storage, "intake"));
+  } catch {
+    return null;
+  }
+}
+
+export function saveIntake(answers, storage = defaultStorage()) {
+  const clean = normalizeIntake(answers);
+  return saveSection("intake", clean, storage);
+}
+
+// The student's own answers to the two weekly questions (design/coach-weekly-reflection.md). An empty list
+// removes the section.
+export function loadReflections(storage = defaultStorage()) {
+  if (!storage) {
+    return [];
+  }
+  try {
+    return normalizeReflections(readSection(storage, "reflections"));
+  } catch {
+    return [];
+  }
+}
+
+export function saveReflections(items, storage = defaultStorage()) {
+  return saveSection("reflections", items.length === 0 ? null : items, storage);
+}
+
+// The steps the student used for each class (design/course-memory.md). Loads as an empty list when nothing
+// usable is saved. An empty list removes the section.
+export function loadCourses(storage = defaultStorage()) {
+  if (!storage) {
+    return [];
+  }
+  try {
+    return normalizeCourses(readSection(storage, "courses"));
+  } catch {
+    return [];
+  }
+}
+
+export function saveCourses(items, storage = defaultStorage()) {
+  return saveSection("courses", items.length === 0 ? null : items, storage);
+}
+
+// The learner record (design/memory-0-record.md): short lines about how this student works, in their own section.
+// Damaged or old data loads as an empty record; a bad line is left out and the rest still load.
+export function loadLearner(storage = defaultStorage()) {
+  if (!storage) {
+    return emptyRecord();
+  }
+  try {
+    return normalizeLearner(readSection(storage, "learner"));
+  } catch {
+    return emptyRecord();
+  }
+}
+
+// An empty record removes the section. Returns true only if the browser confirmed the save.
+export function saveLearner(record, storage = defaultStorage()) {
+  return saveSection("learner", recordToSave(record), storage);
+}
+
+// Delete everything the app remembers apart from the profile (the profile screen holds that):
+// parked thoughts, recall answers, did-that-help marks and the finished-step counts.
+// Returns true only if every section was confirmed gone.
+export function deleteRemembered(storage = defaultStorage()) {
+  const results = [saveParked([], storage), saveRecall([], storage), saveHelps([], storage), saveMoments([], storage), saveBlockAnswers([], storage), saveCourses([], storage), saveReflections([], storage), saveIntake(null, storage), saveLearner(emptyRecord(), storage)];
+  return results.every(Boolean);
 }
 
 // The student's own chat guides and reply lengths, in their own section. Damaged entries are dropped one by one.
@@ -265,6 +512,92 @@ export function loadChatSettings(storage = defaultStorage()) {
 
 export function saveChatSettings(settings, storage = defaultStorage()) {
   return saveSection("chat", { guides: settings.guides, lengths: settings.lengths }, storage);
+}
+
+// "About how I work": two boxes and a switch, in their own section. Old or damaged data loads empty and off.
+export function loadAbout(storage = defaultStorage()) {
+  if (!storage) {
+    return normalizeAbout(null);
+  }
+  try {
+    return normalizeAbout(readSection(storage, "about") ?? null);
+  } catch {
+    return normalizeAbout(null);
+  }
+}
+
+// Returns true only if the browser confirmed the save. Text is cut to its limits.
+export function saveAbout(about, storage = defaultStorage()) {
+  return saveSection("about", normalizeAbout(about), storage);
+}
+
+// AI on this device (design/on-device-ai.md): only whether the student turned it on. Anything else loads as off.
+export function loadDeviceAi(storage = defaultStorage()) {
+  if (!storage) {
+    return normalizeDeviceAi(null);
+  }
+  try {
+    return normalizeDeviceAi(readSection(storage, "deviceAi") ?? null);
+  } catch {
+    return normalizeDeviceAi(null);
+  }
+}
+
+// Off removes the section. Returns true only if the browser confirmed the save.
+export function saveDeviceAi(on, storage = defaultStorage()) {
+  return saveSection("deviceAi", on === true ? { on: true } : null, storage);
+}
+
+// Whether Suggest some to start uses the AI on this device rather than an AI helper (design/on-device-ai.md, "Alongside
+// AI helpers"). Only true is stored; anything else loads as false. It has no effect unless the AI on this device is on.
+export function loadDevicePicked(storage = defaultStorage()) {
+  if (!storage) {
+    return false;
+  }
+  try {
+    return readSection(storage, "deviceAiPick")?.use === true;
+  } catch {
+    return false;
+  }
+}
+
+export function saveDevicePicked(picked, storage = defaultStorage()) {
+  return saveSection("deviceAiPick", picked === true ? { use: true } : null, storage);
+}
+
+// The same choice for Talk, kept apart, so a student can chat with a helper and get steps on the device, or the
+// other way round. Only true is stored.
+export function loadDeviceTalk(storage = defaultStorage()) {
+  if (!storage) {
+    return false;
+  }
+  try {
+    return readSection(storage, "deviceAiTalk")?.use === true;
+  } catch {
+    return false;
+  }
+}
+
+export function saveDeviceTalk(picked, storage = defaultStorage()) {
+  return saveSection("deviceAiTalk", picked === true ? { use: true } : null, storage);
+}
+
+// Voice (design/voice.md): the Read aloud and Talk switches, the voice, the speed, and whether the privacy line was shown.
+// Never audio and never the words. All off when nothing is saved. Not part of a saved copy: it belongs to this browser.
+export function loadVoice(storage = defaultStorage()) {
+  if (!storage) {
+    return normalizeVoice(null);
+  }
+  try {
+    return normalizeVoice(readSection(storage, "voice") ?? null);
+  } catch {
+    return normalizeVoice(null);
+  }
+}
+
+// All defaults removes the section. Returns true only if the browser confirmed the save.
+export function saveVoice(voice, storage = defaultStorage()) {
+  return saveSection("voice", voiceToSave(voice), storage);
 }
 
 // Saved chats live in their own key, so a full chat store can never stop the steps, profile,
@@ -297,6 +630,100 @@ export function deleteAllChats(storage = defaultStorage()) {
   try {
     storage.removeItem(CHATS_BACKUP_KEY);
     return storage.getItem(CHATS_BACKUP_KEY) === null;
+  } catch {
+    return false;
+  }
+}
+
+// Save a copy / Load a copy (design/me-export-w7.md). Everything a copy can hold, read for saving to a file.
+// AI helpers are not included: their addresses and the end of each key never go in a copy.
+export function loadForBackup(storage = defaultStorage()) {
+  const { work, savedOn } = loadWork(storage);
+  return {
+    profile: loadProfileState(storage).profile,
+    calendarItems: loadCalendarItems(storage),
+    counts: loadCompletionCounts(storage),
+    work,
+    workSavedOn: savedOn,
+    parked: loadParked(storage),
+    recall: loadRecall(storage),
+    moments: loadMoments(storage),
+    helps: loadHelps(storage),
+    blocks: loadBlockAnswers(storage),
+    intake: loadIntake(storage),
+    reflections: loadReflections(storage),
+    chatSettings: loadChatSettings(storage),
+    about: loadAbout(storage),
+    tipsHidden: loadStepTipsHidden(storage),
+    chats: loadChats(storage),
+  };
+}
+
+// Replaces the saved sections with a checked copy (see parseBackup). The AI helper list stays as it is.
+// The main object is written in one step. If saving the chats then fails, the main object is put back,
+// so a failed load changes nothing. Returns true only if the browser confirmed everything.
+export function importSections(sections, chats, storage = defaultStorage()) {
+  if (!storage) {
+    return false;
+  }
+  try {
+    const { data, state, raw } = readAll(storage);
+    if (state === "unavailable") {
+      return false;
+    }
+    if (state === "damaged" || state === "other-version") {
+      if (!backUpOnce(storage, raw)) {
+        return false;
+      }
+    }
+    const next = { schemaVersion: SCHEMA_VERSION };
+    if (state === "ok" && data.ai !== undefined) {
+      next.ai = data.ai;
+    }
+    // Someone loading a copy has used the app before, so the first-visit note stays away (design/plan-tab-w13.md).
+    next.welcome = { seen: true };
+    for (const [name, value] of Object.entries(sections)) {
+      if (value === null || value === undefined) continue;
+      if (name === "work") {
+        const { savedOn, ...rest } = value;
+        next.work = { ...rest, savedOn: savedOn || new Date().toISOString() };
+      } else {
+        next[name] = value;
+      }
+    }
+    const text = JSON.stringify(next);
+    storage.setItem(STORAGE_KEY, text);
+    if (storage.getItem(STORAGE_KEY) !== text) {
+      throw new Error("not saved");
+    }
+    if (chats !== undefined) {
+      const saved = saveChats(chats, storage);
+      if (!saved) {
+        if (raw === null) storage.removeItem(STORAGE_KEY);
+        else storage.setItem(STORAGE_KEY, raw);
+        return false;
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Removes everything this app saved in localStorage: every key that starts with "focusapp", backups included.
+// Returns true only if none is left.
+export function deleteAllSaved(storage = defaultStorage()) {
+  if (!storage) {
+    return false;
+  }
+  try {
+    const names = [];
+    for (let i = 0; i < storage.length; i += 1) {
+      const name = storage.key(i);
+      if (typeof name === "string" && name.startsWith("focusapp")) names.push(name);
+    }
+    for (const name of names) storage.removeItem(name);
+    return names.every((name) => storage.getItem(name) === null);
   } catch {
     return false;
   }
