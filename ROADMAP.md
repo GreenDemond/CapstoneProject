@@ -82,7 +82,7 @@ The existing `PROGRESS.md` list still stands. **Editing the steps before Start (
 
 ## 3. Phase G: groundwork
 
-**G1. Fix the flaky test.** Reproduce with `npx playwright test tests/browser/ai-choice.spec.js --repeat-each 5`. Decide whether the page writes saved data after load (a real bug: a late save overwrote a change) or the test edits storage too early. Fix the cause. Done when 20 repeats pass at both widths.
+**G1. Fix the flaky test.** Done 2026-12-04. Cause: the test edited saved data too early — right after clicking **Done**, while the app was still saving on (key first, then settings). On a busy machine the late save overwrote the test's edit, so the reload showed the old state. Not an app bug. Fix: `addOther` in `tests/browser/helpers/ai.js` now waits for the new helper's card, which appears only after the save lands. Verified: 120 of 120 repeats pass at both widths.
 
 **G2. One copy of the knowledge.** Copy `06-alpha-school-and-montessori.md` and the one extra table row in the outer `AGENTS.md` into the repository. Then ask the parent whether the outer copies can be replaced by a one-line note pointing at the repository. Do not delete them without that answer (`AGENTS.md`, "When to stop and ask").
 

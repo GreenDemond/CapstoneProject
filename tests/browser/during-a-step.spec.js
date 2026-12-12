@@ -109,3 +109,15 @@ test("Drifted starts with the first part of a long step", async ({ page }) => {
   await page.getByRole("button", { name: "Start this part" }).click();
   await expect(page.locator(".current-step")).toHaveText("Find three sources");
 });
+
+// Found in the 2026-12-01 manual run: "Take notes on each one" started as the fragment "Take notes on".
+test("Drifted starts with the whole step when it has no natural break, never a fragment", async ({ page }) => {
+  await startWork(page, "1. Take notes on each one\n2. Open one source and skim it");
+  await page.getByRole("button", { name: "Drifted", exact: true }).click();
+  await expect(page.getByLabel("The smallest part of this step")).toHaveValue("Take notes on each one");
+  // Pressing Start on it unchanged makes nothing smaller, and says so calmly.
+  await page.getByRole("button", { name: "Start this part" }).click();
+  await expect(page.getByText("Make it a bit smaller, or tap Back to the step.")).toBeVisible();
+  await expect(page.getByLabel("The smallest part of this step")).toHaveValue("Take notes on each one");
+});
+

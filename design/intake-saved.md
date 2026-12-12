@@ -35,3 +35,7 @@ Replace step 8 of "How I like to work" (it says answers are kept only while the 
 2. Start a piece of work, turn on "Show a countdown": it starts at 25:00. Tap "12 minutes": it changes.
 3. Me > What the app remembers: a "How I like to work" group lists four lines. Tap Delete on one: "Deleted." and the line goes. "Delete all of this" > "Yes, delete it all" removes the rest.
 4. Save a copy, delete the answers, load the copy: the answers come back.
+
+## Fix 2026-11-29: the saved picks were not shown
+The parent was not sure the changes persisted. They did (the answers were in storage), but after a reload the screen opened on Start with none of them visible, and the first test pressed Start again and only checked storage. Now the screen opens on **My first guess** whenever any answer is saved, with Change on each line, a note that the answers are saved on this device only, and **Go through the questions again**. With none saved it opens on Start. `focus-intake.spec.js` "Close leaves nothing behind" is now "Close keeps what was answered" (changed on purpose: it was written before answers were saved).
+

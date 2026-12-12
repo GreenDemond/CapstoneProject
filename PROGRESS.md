@@ -2,7 +2,15 @@
 
 The only memory between sessions. Keep it current; rewrite it, do not let it grow into a diary.
 
+2026-12-04: an independent review checked the app against the eleven rules and found no violations. Two flags are recorded in `REVIEW-2026-12-04.md` (three app names in use; the distress line depends on the AI noticing).
+
 ## Working
+
+- **Keeping data safe, 2026-12-02** (`design/keep-data-safe.md`, branch `keep-data`). The app asks the browser to keep its data and Me says what it answered; installable as **Ben's Steps** (manifest and icons; no service worker); Home Screen help in Me and a hideable note on Today for Safari on iPhone and iPad; Save a copy now includes class steps and the kept lines; loading a copy keeps this device's own settings. Logic and browser tests pass, including Save a copy, Delete everything, Load a copy through the real file. **Not tried on a real iPhone or Android phone**; Safari's 7-day rule is from WebKit's and MDN's pages, not tested here (`tests/manual-checks.md`, "Keeping data safe"). **Waiting for the parent:** the server side (one address, cache rules, optional "seen before" cookie); **for Ben:** the app name.
+
+- **Rerun fixes, 2026-12-02** (`design/load-guard.md`, `DECISIONS.md` row of that date). Load guard and versioned files for the intermittent failed first load; Show more no longer brings back steps the student dropped; Delete all of this focus; thoughts hint; file picker look. The failed first load is **not proven fixed**: retest the deployed site after the next deploy (`tests/manual-checks.md`, "Rerun fixes"). Open items for the parent and Ben are listed at the end of the DECISIONS row.
+
+- **Fixes from the 2026-12-01 manual run** (`DECISIONS.md` row of that date). Fixed: How I like to work opens on the saved picks (the answers were saved but not shown); Drifted never starts from a fragment; Calendar Day view items outside 7 am to 10 pm; a stale line on What I did; the welcome wording; the manual checks that W12 and the six calendar groups had made out of date. Open: the first-load script failure was seen once during a deploy and not reproduced (likely old files next to new; Apache `Cache-Control: no-cache` suggested in `design/deploy.md`); the items listed in the DECISIONS row as "Not changed".
 
 - **Talk with the AI on this device, 2026-11-29** (branch `web-device-chat`; `design/on-device-ai.md`, "Talk"). Listed in Talk's Which AI helper? menu when it is on; own short chat prompt, the usual Talk reply checks plus a loop check; nothing leaves the device. Logic and browser tests pass with a stand-in for Chrome's AI. **Not run on a real model in the app; the answer-giving and distress checks are still to do** (`tests/manual-checks.md`).
 
@@ -90,7 +98,7 @@ Nothing. The whole-app review plan (`design/review-plan-2026-11-17.md`) is finis
 
 ## Broken or worrying
 
-- **One browser test is flaky** (found 2026-11-20): `tests/browser/ai-choice.spec.js:44` failed 2 of 6 repeats; after a reload the status line read "Using: a.example.test", not "isn't ready yet". Cause not yet known (`ROADMAP.md` item G1).
+- **One browser test is flaky** (found 2026-11-20): **fixed 2026-12-04** (ROADMAP G1). Cause: the test edited saved data right after clicking **Done**, but the app saves on after Done (the key is stored first, then the settings), so on a busy machine the late save overwrote the test's edit. Not an app bug. Fix: the test helper `addOther` now waits until the new helper's card is on the list, which happens only after the save landed. Verified: 120 of 120 repeats pass at both widths (`npx playwright test tests/browser/ai-choice.spec.js --repeat-each 20`).
 - **Browser tests cannot run as configured on this Mac**: Playwright's own browser is not installed, and from inside a sandboxed agent session Chrome aborts on launch (SIGABRT, re-confirmed 2026-11-27 with `--headless=new`, `--headless=old`, `--disable-gpu`; no headless-shell, Chromium or Playwright WebKit/Firefox exists on disk). Fix: run the steps in SETUP.md section 8 once in a normal Terminal (`npx playwright install chromium`). Before the sandbox, tests ran through installed Chrome on 2026-11-20 (364 passed, 1 skipped, the 1 flaky failure above). `npm ci` needs `--registry=https://registry.npmjs.org/` here.
 - **OpenRouter search uses a deprecated feature** (`plugins: web`); the replacement is in `ROADMAP.md` item S1.
 - **`web-app/` is a leftover** (React and TypeScript, not allowed by T1). Excluded from git and lint. Ben decides whether to delete it. Ignore `SETUP.md` step 6.
@@ -104,7 +112,7 @@ Nothing. The whole-app review plan (`design/review-plan-2026-11-17.md`) is finis
 
 - The AI tick box on the paste screen is on by default; it could start off.
 - Whether to delete `web-app/`.
-- The app's name (keep rule 8 in mind: "focus" can read as a claim about attention).
+- The app's name (keep rule 8 in mind: "focus" can read as a claim about attention). Three names are in use right now: the page heading and browser tab say "Focus app" (`index.html`), the home-screen name says "Ben's Steps" (manifest), and the calendar file identifier says "Focus Steps" (`js/logic/ics.js`). Whichever name is chosen, all three must match.
 - How progress is shown; the words for drifting, getting stuck and coming back; colours and overall look.
 - Work screen: how Drifted treats the rest of the step (`design/work-screen.md`).
 - PDFs on calendar items; push notifications; photo of notes; learning habits (the last three need a parent).
@@ -123,6 +131,6 @@ The web app now has the iPhone's features that a browser can carry (iPhone parit
 
 1. **Parent checks before classmates use any AI part** (`tests/manual-checks.md`, the sections dated 2026-11-29 and earlier): the five answer-giving checks and the distress check for Talk and step suggestions with a real helper, and for the AI on this device in both Suggest some to start and Talk; `npm run eval:prompts` with the parent's key (SETUP.md section 11); then confirm the draft T8 rows in DECISIONS.
 2. **Real devices:** the AI on this device on a phone and a Chromebook (send the "What happened" text if it cannot start), voice with a microphone, a screen reader. Check whether Apache needs `AddType application/wasm .wasm`.
-3. **Small fixes found during the parity work:** put the coaching memory (learner record and ratings) in Save a copy; a 450-character word with no spaces in a profile note makes Save unreachable at phone width; the flaky `ai-choice` test (ROADMAP G1); OpenRouter search uses a deprecated feature (ROADMAP S1).
+3. **Small fixes found during the parity work:** put the coaching memory (learner record and ratings) in Save a copy; a 450-character word with no spaces in a profile note makes Save unreachable at phone width; OpenRouter search uses a deprecated feature (ROADMAP S1).
 4. **Only if the parent wants them:** Check a hunch (the iPhone's C8, deferred there), which would write the "pattern" lines the Stuck question can use; the comeback slice (C3, not built on the iPhone either).
 5. **Housekeeping:** remove the merged work folders (`CapstoneProject-web`, `-parity`, `-about`, `-course`, `-eval`, `-intake`, `-memory`, `-reflection`, `-voice`) and their branches; keep `lab-inbrowser-models` and the `backup/` branch.

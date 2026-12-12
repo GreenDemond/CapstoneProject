@@ -19,7 +19,15 @@ test("answers survive a refresh, are listed, and Delete removes them", async ({ 
 
   await page.reload();
   await openScreen(page, "How I like to work");
-  await page.getByRole("button", { name: "Start" }).click();
+  // The saved picks are what the screen opens on, not an empty start.
+  await expect(page.getByRole("heading", { name: "My first guess" })).toBeVisible();
+  await expect(page.getByText("Sound: Quiet")).toBeVisible();
+  await expect(page.getByText("Work block to try first: Longer (about 25 minutes)")).toBeVisible();
+  await expect(page.getByText("What pulls me away: Not sure")).toBeVisible();
+  await expect(page.getByText("When I come back: Just starting")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toHaveCount(0);
+  // Change one line, then go through the questions again.
+  await page.getByRole("button", { name: "Go through the questions again" }).click();
   await page.getByRole("button", { name: "Quiet", exact: true }).click(); // re-answering still works
   expect(await savedIntake(page)).toMatchObject({ block: "long" });
 
@@ -35,6 +43,26 @@ test("answers survive a refresh, are listed, and Delete removes them", async ({ 
   await page.getByRole("button", { name: "Delete all of this" }).click();
   await page.getByRole("button", { name: /^Yes/ }).click();
   expect(await savedIntake(page)).toBeNull();
+});
+
+test("awkward: with no saved answers the screen opens on Start, and after Delete all it does again", async ({ page }) => {
+  await page.goto("/");
+  await openScreen(page, "How I like to work");
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My first guess" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await page.getByRole("button", { name: "Quiet", exact: true }).click();
+  await page.getByRole("button", { name: "Back to home" }).first().click();
+  await page.reload();
+  await openScreen(page, "How I like to work");
+  await expect(page.getByText("Sound: Quiet")).toBeVisible(); // a single answer is enough to come back to
+  await page.getByRole("button", { name: "Back to home" }).first().click();
+  await openScreen(page, "What the app remembers");
+  await page.getByRole("button", { name: "Delete all of this" }).click();
+  await page.getByRole("button", { name: /^Yes/ }).click();
+  await page.getByRole("tab", { name: "Today", exact: true }).click();
+  await openScreen(page, "How I like to work");
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
 });
 
 test("awkward: damaged saved answers load as no answers", async ({ page }) => {

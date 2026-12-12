@@ -27,6 +27,9 @@ export const CHATS_KEY = "focusapp.v1.chats";
 export const CHATS_BACKUP_KEY = "focusapp.v1.chats.backup";
 export const SCHEMA_VERSION = 1;
 
+// Sections that stay on this device when a copy is loaded (see importSections).
+const THIS_DEVICE_SECTIONS = ["ai", "voice", "deviceAi", "deviceAiPick", "deviceAiTalk", "lookbackGoal", "lookbackGoalAi", "installHint"];
+
 function defaultStorage() {
   try {
     return globalThis.localStorage ?? null;
@@ -263,6 +266,23 @@ export function loadSendGoal(storage = defaultStorage()) {
 
 export function saveSendGoal(send, storage = defaultStorage()) {
   return saveSection("lookbackGoalAi", send === true ? { send: true } : null, storage);
+}
+
+// Whether the "add to your Home Screen" note on Today was hidden (design/keep-data-safe.md). This browser only: not in a
+// saved copy. Anything that is not exactly true loads as not hidden.
+export function loadInstallHintHidden(storage = defaultStorage()) {
+  if (!storage) {
+    return false;
+  }
+  try {
+    return readSection(storage, "installHint")?.hidden === true;
+  } catch {
+    return false;
+  }
+}
+
+export function saveInstallHintHidden(hidden, storage = defaultStorage()) {
+  return saveSection("installHint", hidden === true ? { hidden: true } : null, storage);
 }
 
 // Whether the first-visit welcome note was hidden (design/tabs-w3.md). Anything that is not exactly true loads as not seen.
@@ -652,6 +672,8 @@ export function loadForBackup(storage = defaultStorage()) {
     blocks: loadBlockAnswers(storage),
     intake: loadIntake(storage),
     reflections: loadReflections(storage),
+    courses: loadCourses(storage),
+    learner: loadLearner(storage),
     chatSettings: loadChatSettings(storage),
     about: loadAbout(storage),
     tipsHidden: loadStepTipsHidden(storage),
@@ -677,8 +699,12 @@ export function importSections(sections, chats, storage = defaultStorage()) {
       }
     }
     const next = { schemaVersion: SCHEMA_VERSION };
-    if (state === "ok" && data.ai !== undefined) {
-      next.ai = data.ai;
+    // Settings that belong to this device or switch something on, not to the student's data, stay as they are: the AI
+    // helpers, the voice settings, the AI on this device, and the two goal switches. A copy never turns any of them on.
+    if (state === "ok") {
+      for (const name of THIS_DEVICE_SECTIONS) {
+        if (data[name] !== undefined) next[name] = data[name];
+      }
     }
     // Someone loading a copy has used the app before, so the first-visit note stays away (design/plan-tab-w13.md).
     next.welcome = { seen: true };

@@ -222,3 +222,17 @@ test("What the app remembers: a deleted thought is gone from the work screen too
   await page.getByRole("button", { name: "Park a thought" }).click();
   await expect(page.locator(".parked-list li")).toHaveCount(0);
 });
+
+// Found in the 2026-12-01 rerun: after pressing Delete all of this, focus dropped to the page, not to the question.
+test("What the app remembers: Delete all of this puts focus on the safe answer, and No keeps everything", async ({ page }) => {
+  await page.goto("/");
+  await openScreen(page, "What I did");
+  await page.getByLabel("What helped this week?").fill("talking it through");
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.getByRole("button", { name: "What the app remembers" }).click();
+  await page.getByRole("button", { name: "Delete all of this" }).click();
+  await expect(page.getByText("Delete all of this? It can't be undone.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "No, keep it" })).toBeFocused();
+  await page.getByRole("button", { name: "No, keep it" }).click();
+  await expect(page.getByText("talking it through")).toBeVisible();
+});

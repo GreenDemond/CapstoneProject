@@ -5,7 +5,7 @@ import { KINDS } from "./starter-steps.js";
 import { normalizeClassLabel } from "./class-label.js";
 import { normalizeAssignment } from "./assignment.js";
 import { cleanDoneWhen } from "./block-length.js";
-import { splitParts } from "./step-editor.js";
+import { naturalFirstPart } from "./step-editor.js";
 
 export const STUCK_HINTS = [
   "Re-read the instructions and underline the verb.",
@@ -74,11 +74,13 @@ export function applyChoice(work, choice, splitText = "") {
   return work;
 }
 
-// What the Drifted box starts with: the first part of the step, cut the same way as in Change my steps
-// (js/logic/step-editor.js). A step too short to split starts as it is; the student can type anything.
+// What the Drifted box starts with: the first part of the step when it has a natural break ("X and then Y"), cut the
+// same way as in Change my steps (js/logic/step-editor.js). A step with no natural break starts as it is, whole, so the
+// student never starts from a fragment such as "Take notes on" (found in the 2026-12-01 manual run); they can type
+// anything. (Change my steps still cuts near the middle when asked, because the student chose to split.)
 export function driftStart(stepText) {
-  const parts = splitParts(stepText);
-  return parts === null ? String(stepText) : parts[0];
+  const first = naturalFirstPart(stepText);
+  return first === null ? String(stepText) : first;
 }
 
 // The hint for a given number of hints already shown, or null after the last one.

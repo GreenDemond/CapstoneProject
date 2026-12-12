@@ -21,7 +21,7 @@ All locators were read (`tests/browser/*.spec.js`):
 - **Role button queries** (about 30 specs): the tabs have `role="tab"`, so `getByRole("button")` never matches them. The only new button is "Hide this note"; no test name is a substring of it ("Hide my steps" is not).
 - **Heading queries** ("Focus app", "What's the assignment?", "Talk it through", "Me and my data"): no new heading.
 - **`getByRole("status")...last()`** (ai, model-list, reasoning, multi-helper specs): nothing new has a status or live role; the welcome note is a plain paragraph.
-- **`getByText`** ("Welcome back. Pick up where you left off.", "Pick up where you left off.", "Saved on this device.", "Your steps are saved on this device.", "Hide my steps"): the welcome line "Welcome. Paste an assignment above to begin, or use the tabs at the bottom." contains none of them. Tab text (Today, Talk, Plan, Me) is not searched as text by any spec.
+- **`getByText`** ("Welcome back. Pick up where you left off.", "Pick up where you left off.", "Saved on this device.", "Your steps are saved on this device.", "Hide my steps"): the welcome line "Welcome. Paste an assignment to begin, or use the tabs at the bottom." contains none of them. Tab text (Today, Talk, Plan, Me) is not searched as text by any spec.
 - **Screen visibility checks** (`navigation.spec.js`, ids `*-screen`): no section was added or changed; the bar is outside the sections.
 - **Clicks at 360px**: the bar is fixed at the bottom, and the page gets bottom padding while it shows, so the last controls can scroll clear. Playwright scrolls into view before clicking. The bar is hidden on the work screen, where specs press Done, Stuck and so on. This is the part I cannot prove without a browser: a control that sits exactly at the bottom edge of the window after scroll-into-view could be covered. Check this first.
 - **`js/ui/screens.js`**: only a callback was added at the end of `showScreen`; its behavior for the screens is unchanged.
@@ -41,7 +41,7 @@ All locators were read (`tests/browser/*.spec.js`):
 A full-screen welcome page; a two-column tablet layout; sticky tabs on the work screen; opening Talk, Plan or Me directly from a sub-view without that screen's Back.
 
 ## Student-visible wording (awaits the parent's okay)
-Tabs: Today, Talk, Plan, Me. Bar label (read aloud): "Main tabs". Welcome: "Welcome. Paste an assignment above to begin, or use the tabs at the bottom." Button: "Hide this note".
+Tabs: Today, Talk, Plan, Me. Bar label (read aloud): "Main tabs". Welcome: "Welcome. Paste an assignment to begin, or use the tabs at the bottom." Button: "Hide this note".
 
 ## Update: the row of seven buttons is gone (web finish, FEAT-003)
 - **What the student sees:** Today no longer has a row of buttons across the top. Talk and Plan are tabs. Everything else (My profile, How I like to work, What I did, What the app remembers, Settings, My calendar) is a button on the Me screen. "Take a look" on the look-back card still opens What I did. Look it up (when switched on) is a button on the work screen.

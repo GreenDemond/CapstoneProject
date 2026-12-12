@@ -247,12 +247,14 @@ showMore.addEventListener("click", () => {
   stepsList.focus();
 });
 
-// The editor changes the steps on screen; any steps not shown yet stay behind them for Show more steps.
+// The editor changes the steps on screen. Once the student has changed them, the list is theirs: the built-in steps
+// that were not shown are dropped, so "Showing N of M" and Show more steps do not bring back steps they did not keep
+// (found in the 2026-12-01 rerun; the earlier rule in design/steps-editor-w1.md is changed on purpose).
 initStepsEditor(
   () => allSteps.slice(0, shownCount),
   () => requirementLines,
   (edited) => {
-    allSteps = edited.concat(allSteps.slice(shownCount));
+    allSteps = edited;
     renderSteps(edited.length);
     stepsList.focus();
   },

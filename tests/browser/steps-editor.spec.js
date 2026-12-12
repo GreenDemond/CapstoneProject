@@ -97,3 +97,22 @@ test("pressing Suggest some to start again closes the editor", async ({ page }) 
   await expect(page.locator("#steps-editor")).toBeHidden();
   await expect(page.locator("#steps li").first()).toBeVisible();
 });
+
+// Found in the 2026-12-01 rerun: after Done changing, the preview still said "Showing N of M" and Show more steps
+// added built-in steps the student had not kept.
+test("after Done changing the list is the student's own: no Showing line and no Show more steps", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Assignment text").fill("Read chapter 3 of the book and write a plan for your essay on courage.");
+  await page.getByRole("button", { name: "Essay" }).click();
+  await page.getByRole("button", { name: "Suggest some to start" }).click();
+  await expect(page.locator("#showing-note")).toContainText("Show more steps adds the rest."); // 5 of 7 to start with
+  await page.getByRole("button", { name: "Change my steps" }).click();
+  await page.getByLabel("Step 2", { exact: true }).fill("Write one line about courage");
+  await page.getByRole("button", { name: "Done changing" }).click();
+  await expect(page.locator("#steps li")).toHaveCount(5);
+  await expect(page.getByRole("button", { name: "Show more steps" })).toBeHidden();
+  await expect(page.locator("#showing-note")).not.toContainText("Show more steps");
+  await expect(page.locator("#steps li").nth(1)).toHaveText("Write one line about courage");
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(page.getByText("Step 1 of 5")).toBeVisible();
+});

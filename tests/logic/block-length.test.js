@@ -188,14 +188,21 @@ test("saved steps keep a done-when line, and tolerate a missing or damaged one",
   assert.equal(work.steps[3].doneWhen.length, MAX_DONE_WHEN_LENGTH);
 });
 
-test("Drifted starts with the first part of a long step, cut like Change my steps", () => {
+test("Drifted starts with the first part of a step that has a natural break, and with the whole step otherwise", () => {
   const text = "Find three sources and then read the first one";
   const parts = splitParts(text);
   assert.ok(parts);
   assert.equal(driftStart(text), parts[0]);
   assert.notEqual(driftStart(text), text);
+  assert.equal(driftStart("Open one source and skim it"), "Open one source");
   assert.equal(driftStart("Take notes"), "Take notes");
   assert.equal(driftStart(""), "");
+  // No natural break: the whole step, never a fragment (2026-12-01 manual run: "Take notes on each one" gave "Take notes on").
+  for (const short of ["Take notes on each one", "Read the whole chapter slowly", "Write the first paragraph of the essay"]) {
+    assert.equal(driftStart(short), short);
+  }
+  // Change my steps still cuts these near the middle when the student asks.
+  assert.ok(splitParts("Take notes on each one"));
 });
 
 test("each saved answer has a plain line, and one can be removed by place", async () => {

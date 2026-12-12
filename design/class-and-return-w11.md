@@ -8,7 +8,7 @@ Reference (read only): `ios/design/slices/M0b-class-and-courses.md`, `ios/design
 
 1. **Class name.** On the paste screen, under the assignment box: a text line "Class (optional)" with the hint "For example: History". Up to 40 characters. Empty is fine and nothing else changes. When the student presses Start (with written or suggested steps), the name is kept with that assignment. It shows as "Class: History" on the work screen and on the "pick up where you left off" card. The box is empty again for the next assignment.
 2. **Weekly look-back card.** On home, once seven days have passed since the card was last dealt with, one quiet card says "A quick look back at your week" with two buttons, **Take a look** and **Not now**. **Take a look** opens the existing What I did screen (W6: the fixed "Your week" lines, no AI). Either button waits another seven days. On the very first visit there is no card; that visit only starts the week. It is a card on the page, not a pop-up.
-3. **Thoughts you set aside.** If the student parked thoughts while working (W4), home shows the newest three as plain text under "Thoughts you set aside", with a pointer to where they can be read or deleted (What I did).
+3. **Thoughts you set aside.** If the student parked thoughts while working (W4), home shows the newest three as plain text under "Thoughts you set aside", with a pointer to where they can be read or deleted (What the app remembers).
 4. **All done.** When the student closes the work screen with every step done, home says "That's today done." and "A good time to close the app." The line also shows after a refresh if saved steps are all done. It goes when a new assignment is started.
 
 ## Research basis
@@ -36,7 +36,7 @@ New:
 - "Class: " followed by the student's own words (work screen and pick-up card).
 - "A quick look back at your week" (card, same as iPhone)
 - "Take a look" (button, same as iPhone) and "Not now" (button, same as iPhone)
-- "Thoughts you set aside" (heading) and "You can read or delete these in What I did." (hint)
+- "Thoughts you set aside" (heading) and "You can read or delete these in What the app remembers." (hint; was "...in What I did.", which only counts them, 2026-12-01)
 - "That's today done." and "A good time to close the app." (same as iPhone `todayDone`, `todayDoneSuggestion`)
 
 Not changed: What I did and its "Your week" lines (W6).

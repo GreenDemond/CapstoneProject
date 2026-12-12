@@ -69,6 +69,17 @@ function naturalSplit(text) {
   return null;
 }
 
+// The first part of a step at a natural break ("X and then Y", "X, then Y"), or null when it has none, or is under
+// four words. Never a cut through the middle of a phrase.
+export function naturalFirstPart(rawText) {
+  const text = typeof rawText === "string" ? rawText.trim() : "";
+  if (wordCount(text) < 4) {
+    return null;
+  }
+  const natural = naturalSplit(text);
+  return natural === null ? null : natural[0];
+}
+
 // Two parts for one step, or null when it should not be split.
 export function splitParts(rawText) {
   const text = typeof rawText === "string" ? rawText.trim() : "";

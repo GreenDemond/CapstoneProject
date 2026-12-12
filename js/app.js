@@ -11,6 +11,8 @@ import { initChat } from "./screens/chat.js";
 import { initLookup } from "./screens/lookup.js";
 import { initTabs } from "./screens/tabs.js";
 import { addMic } from "./voice.js";
+import { askQuietly } from "./keep-data.js";
+import { initInstallNote } from "./screens/install-note.js";
 
 addMic(document.getElementById("assignment-text"));
 initWork({ onClose: afterWorkClosed, getChosenKind, getClassLabel, getAssignmentText });
@@ -24,3 +26,7 @@ refreshHome();
 initMe();
 initLookup();
 initTabs();
+initInstallNote();
+askQuietly().catch(() => {}); // asks the browser to keep this data; see js/keep-data.js
+// Tells js/boot.js that every screen started (design/load-guard.md).
+document.documentElement.setAttribute("data-app-started", "yes");

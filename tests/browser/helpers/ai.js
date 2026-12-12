@@ -80,4 +80,9 @@ export async function addOther(page, options = {}) {
   await setUpOther(page, options);
   await expect(page.getByRole("button", { name: "Done" })).toBeVisible({ timeout: 15000 });
   await page.getByRole("button", { name: "Done" }).click();
+  // The save runs on after Done is clicked (the key is stored first), so the new helper's card
+  // appears only once the settings are really saved. Waiting for it keeps a test that edits
+  // saved data right after from racing the save and having its edit overwritten.
+  const name = options.name ?? new URL(options.address ?? HOST).hostname;
+  await expect(page.getByRole("button", { name: `Manage ${name}` })).toBeVisible({ timeout: 15000 });
 }

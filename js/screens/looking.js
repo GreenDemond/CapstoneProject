@@ -260,7 +260,7 @@ function renderRemembers() {
   // Lines of the record that the groups below do not already show as notes.
   const recordLines = data.learner.entries.filter((line) => line.kind !== "feedback" && !isNoteLine(line));
   const notes = profileNotes();
-  body.append(button("Back to What I did", () => show("overview")));
+  body.append(button("Back to What I did", backToOverview));
   const intro = el("p", REMEMBERED_INTRO, { class: "hint", id: "remembers-intro", tabindex: "-1" });
   body.append(intro);
   const status = el("p", undefined, { class: "message", role: "status", id: "looking-status" });
@@ -320,12 +320,15 @@ function renderRemembers() {
     if (confirmAll) {
       body.append(el("p", "Delete all of this? It can't be undone."));
       body.append(button("Yes, delete it all", deleteEverything));
-      body.append(button("No, keep it", () => { confirmAll = false; renderRemembers(); focusIntro(); }));
+      const keep = button("No, keep it", () => { confirmAll = false; renderRemembers(); focusIntro(); });
+      keep.id = "remembers-keep";
+      body.append(keep);
     } else {
-      body.append(button("Delete all of this", () => { confirmAll = true; statusText = ""; renderRemembers(); }));
+      // The question appears in place of this button, so focus goes to the safe answer, not to the page.
+      body.append(button("Delete all of this", () => { confirmAll = true; statusText = ""; renderRemembers(); document.getElementById("remembers-keep")?.focus(); }));
     }
   }
-  body.append(button("Back to What I did", () => show("overview")));
+  body.append(button("Back to What I did", backToOverview));
 }
 
 function focusIntro() {
@@ -361,6 +364,13 @@ function render() {
   } else {
     renderOverview();
   }
+}
+
+// Coming back to the first view starts it fresh: the line left under the weekly questions is for that visit only.
+function backToOverview() {
+  reflectReply = "";
+  reflectFromAi = false;
+  show("overview");
 }
 
 function leave() {

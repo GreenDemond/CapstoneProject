@@ -67,3 +67,15 @@ test("a damaged saved section does not break the screen", async ({ page }) => {
   await page.getByRole("button", { name: "What the app remembers" }).click();
   await expect(page.getByText("What helped this week? fine")).toBeVisible();
 });
+
+// Found in the 2026-12-01 manual run: the "Nothing was written" line was still under the questions after going to
+// What the app remembers and back.
+test("a line left under the questions is gone after going to What the app remembers and back", async ({ page }) => {
+  await openWhatIDid(page);
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page.locator("#reflect-reply")).toContainText("Nothing was written, so nothing was saved.");
+  await page.getByRole("button", { name: "What the app remembers" }).click();
+  await page.getByRole("button", { name: "Back to What I did" }).first().click();
+  await expect(page.getByRole("heading", { name: "Two questions for this week" })).toBeVisible();
+  await expect(page.locator("#reflect-reply")).toHaveText("");
+});

@@ -169,6 +169,19 @@ button {
   cursor: pointer;
 }
 
+/* The file picker's own button (Load a copy, Load my AI helpers) looks like the app's buttons. */
+input[type="file"]::file-selector-button {
+  font: inherit;
+  min-height: var(--tap);
+  padding: 0.5rem 1rem;
+  margin-right: 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-small);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
 button.primary {
   background: var(--accent);
   color: var(--on-accent);
@@ -212,6 +225,15 @@ ol:focus-visible {
 
 .steps li {
   margin-bottom: 0.4rem;
+}
+
+.boot-problem {
+  margin: 1rem auto;
+  max-width: 40rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius-tiny);
+  background: var(--bg);
 }
 
 .message {
@@ -484,7 +506,8 @@ input[type="checkbox"] {
 .week-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 0.4rem; }
 .week-col { border: 1px solid var(--muted); border-radius: var(--radius-tiny); padding: 0.3rem; }
 .col-head { font-weight: 700; margin: 0 0 0.3rem; }
-.week-col .block { position: static; display: block; width: 100%; margin-bottom: 0.3rem; }
+.week-col .block,
+.outside-blocks .block { position: static; display: block; width: 100%; margin-bottom: 0.3rem; }
 .month-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
 .month-head { font-weight: 700; text-align: center; font-size: 0.85rem; }
 .month-cell {

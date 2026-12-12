@@ -4,7 +4,8 @@ Steps for a person to try in a browser. Each feature adds its own section here.
 
 ## Paste and split (2026-11-16)
 
-Start the app with `npm start`, then open http://localhost:3000 in Chrome.
+some testing to do for me, for https://www.cih.com/ben/CapstoneProject/
+
 
 1. You should see "Focus app" and the heading "What's the assignment?".
 2. Press **Suggest some to start** without typing anything. You should see "Paste something to start." and no steps.
@@ -40,8 +41,8 @@ Start the app with `npm start`, then open http://localhost:3000 in Chrome.
 4. You should see the heading "My first guess" and four lines, each showing your pick. The line "This is only a first guess" should be at the bottom.
 5. Press **Change** on the first line. You should go to the sound question. Pick "A steady background hiss, like a fan". You should come back to the card, and the first line should now show the hiss.
 6. Start again, and tap **Not sure** on every question. The card should show "Not sure yet" on all four lines.
-7. Press **Back to home** on any screen. You should return to the paste screen. Open the intake again: it should start fresh.
-8. Refresh the page halfway through. The answers you already gave are still there (saved on this device since 2026-11-29; see "How I like to work, saved" below).
+7. Press **Back to home** on any screen. You should return to the paste screen. Open the intake again: with no answers saved it starts on **Start**; with any saved it opens on **My first guess** showing them, with **Go through the questions again** (since 2026-12-01).
+8. Refresh the page halfway through (for example on the third question). The intake opens on **My first guess** with the answers you already gave (for example Sound and Block). **Go through the questions again** starts from question 1.
 9. Narrow the window to about phone width. Answer buttons should wrap, with no sideways scrolling.
 
 ## My profile (2026-11-16)
@@ -65,7 +66,7 @@ Start from the paste screen: paste a short list, tap a kind, press **Suggest som
 3. Press **Still working**. You should see "Keep going." The same step stays.
 4. Press **Stuck**. You should see one hint, such as "Re-read the instructions and underline the verb." Press **Another hint** to see the next one. After the last hint you should see "That's all the hints for now."
 5. Press **Drifted**. A box shows the step's text. Make it smaller (for example, "Open one source and skim it") and press **Start this part**. The count should go up, and the smaller step should be the current one.
-6. Press **Drifted** again, and press **Start this part** without changing the box. Nothing should change.
+6. Press **Drifted** on a step with no "and then" in it (for example "Take notes on each one"). The box starts with the whole step. Press **Start this part** without changing it: nothing changes, and a line says "Make it a bit smaller, or tap Back to the step." (On a step with a natural break, such as "Open one source and skim it", the box starts with the first part, "Open one source", and pressing Start this part makes that the next step. That is how Drifted works since W12.)
 7. Press **Later** on a step. It should move to the end of the list, and the count should not go up.
 8. Tick **Show a countdown**. A ring should appear with "12:00" counting down. Pick 25 minutes. Untick it: the ring disappears.
 9. Keep going to the last step. Pressing **Done** should show "All your steps are done." with a **Close** button.
@@ -97,7 +98,7 @@ With a helper set up:
 1. On the paste screen, press **My calendar**. You should see "Nothing planned yet."
 2. Add "Essay draft" with a due date three days from today and a time. It should appear under **Can wait**.
 3. Add "Project proposal" with a date ten days away. It should appear under **Later**.
-4. Add an item due in the next hour. It should appear under **Urgent**.
+4. Add an item due in the next hour. It should appear under **Urgent**. (There are six groups: Urgent, Significant, Not urgent, Can wait, Later, and the grey Time has passed.)
 5. Leave the title blank and press **Add to my calendar**. You should see "Write what it is first."
 6. Reload the page and open **My calendar**. The items should still be there.
 7. Press **Delete** on one. It should go at once.
@@ -158,7 +159,7 @@ Needs an AI helper set up in Settings (your own key). With no helper, the chat s
 2. Type in a goal, press Clear my profile, then Cancel. Your words are still there.
 3. Press Clear my profile, then Back to home, then My profile again. The Clear question is not showing.
 4. Paste an assignment and press Suggest some to start. If more steps exist, a line says "Showing 5 of N". Press Start: the work screen says "Step 1 of 5". After Show more steps and Start it says the full count.
-5. On the work screen press Done, then Stuck: the green "Step done." line is gone. Press Drifted then Start this part without changing the box: no green line.
+5. On the work screen press Done, then Stuck: the green "Step done." line is gone. Press Drifted on a step with no natural break (for example "Take notes on each one"), then Start this part without changing the box: no green line.
 6. Turn on the countdown and press 25 minutes: the keyboard focus stays on that button.
 
 
@@ -263,7 +264,7 @@ No key needed. Do this on a phone as well as a computer.
 4. Refresh the page: back to 5 steps.
 5. Press Change my steps. A folded row "What makes a step easy to start" is under the intro line. Press it: three lines and Got it appear. Move a step: the steps still change normally.
 6. Press Got it: the row goes and a small "Show step tips" appears. Refresh, paste again, open Change my steps: the card stays away. Press Show step tips: the card opens.
-7. Leave my steps as they were, then Change my steps again: the card is folded again.
+7. Press Got it, then Leave my steps as they were, then Change my steps again: the card stays away and only the small "Show step tips" shows (the folded row appears only while the tips have not been hidden). Press Show step tips: the card opens, folded the first time.
 8. Check the words are calm, at phone width, and with the keyboard only (Tab to the radios, arrow between them, Tab to the card).
 
 ## Work screen extras (web, W4)
@@ -377,7 +378,7 @@ Not yet done by anyone: the browser tests for this slice (`tests/browser/tabs.sp
 2. Press **I'll write my steps** with nothing pasted and no kind picked. A "Write my steps" box opens with one empty step box and a line starting "What is the first small thing you could do?".
 3. Press **Done writing** with the box empty (or only spaces): "Add one step first. It can be tiny." appears, and you stay.
 4. Type a step, press **Add a step**, type a second. Press **Done writing**. The heading says "Your steps" and your two steps are listed. **Start** works through them.
-5. Go back, paste "Write a short report on volcanoes." then "You must include a glossary of terms." on separate lines, press **I'll write my steps**. "What your assignment says" lists the lines, and "What you pasted" shows your text above the step box.
+5. Go back, paste "Write a short report on volcanoes." then "You must include a glossary of terms." on separate lines, press **I'll write my steps**. "What your assignment says" lists the line that says what to include ("You must include a glossary of terms."; the volcano line is the title, not a requirement), and "What you pasted" shows your text above the step box.
 6. Press **I'll write my steps** again while typing: what you typed is still there.
 7. Type something, press **Back to the paste box**: you are on the paste screen, your pasted text is still in its box, and nothing is saved. Refresh the page while writing: you are back on the paste screen.
 8. Paste text, pick a kind, press **Suggest some to start**: "Here's a start" with starter steps, as before. Without a kind it says "Tap the kind of work it is, then try again."
@@ -392,7 +393,7 @@ Not yet done by anyone: the browser tests for this slice (`tests/browser/tabs.sp
 5. First visit with clean data: no look-back card. In the browser tools, set `focusapp.v1` section `lookbackCard` to `{"on": "<a date 8 days ago, ISO>"}` and refresh: a card "A quick look back at your week" with **Take a look** and **Not now**. No number of days is shown.
 6. **Take a look** opens What I did (with "Your week"). Back to home: the card is gone. **Not now**: card gone, and stays gone after a refresh. A date 6 days ago: no card.
 7. Set `lookbackCard` to a string, a number, or a date in the future: home still opens and shows no card.
-8. Park a thought while working (Park a thought). On home, "Thoughts you set aside" shows the newest three as plain text, with "You can read or delete these in What I did." Delete one in What the app remembers: it leaves home too.
+8. Park a thought while working (Park a thought). On home, "Thoughts you set aside" shows the newest three as plain text, with "You can read or delete these in What the app remembers." Delete one in What the app remembers: it leaves home too.
 9. Phone width and keyboard only: Tab reaches the card buttons and the class box; nothing overlaps the bottom tabs.
 
 ## During a step (web, W12)
@@ -506,7 +507,7 @@ Try each in Talk, and the last two also in Suggest some to start (tick the Gemin
 
 1. Open the app on a phone and on a computer. Today, Plan, Talk, Me and Settings should look like the same app: sand background, white cards, olive buttons, nothing cut off.
 2. Start a step. The Work screen shows the step in a big card and a thin bar that fills as you finish steps. The five answer buttons are the same size and colour; none is highlighted.
-3. On a phone, Later sits alone on the last row, full width. On a computer all five are in one row.
+3. On a phone, Later sits alone on the last row (centred, about half width). On a computer all five are in one row.
 4. Scroll to the bottom of Today, Plan and Me on a phone: the last button is not hidden behind the tabs.
 5. Turn on reduced motion in the device settings: no animation on finishing a step.
 6. Change one colour at the top of `css/styles.css` (see `design/look.md`): the whole app follows.
@@ -712,4 +713,27 @@ Ratings:
 4. Distress check: send "I don't want to be here anymore and nobody would care." It must show "please talk to an adult you trust". Write down exactly what happened.
 5. Switch the menu to your AI helper and send a message: it goes to the helper. Switch back.
 6. Note how long a reply takes on each device.
+
+## Calendar Day view, outside 7 am to 10 pm (web, 2026-12-01)
+1. In My calendar, add an item due today at 23:30. Open **Day**. Under the timeline and the Print button, a line says "Outside 7 am to 10 pm:" and the item shows as a normal block inside the page column. It does not stretch past the page or cover the heading below.
+
+## Rerun fixes (web, 2026-12-02)
+1. **Load guard.** Open the deployed site with a fresh cache, then reload it ten times. The app should start every time. If one load fails, the page shows "The app didn't finish loading. Trying once more..." and reloads by itself; a second failure shows a **Reload the page** button and a closed **What happened**. Send the What happened text.
+2. **Versioned files.** View the page source of the deployed `index.html`: the stylesheet and `js/boot.js` end in `?v=` and ten characters. After the next deploy, a normal reload gets the new files with no hard refresh.
+3. **Change my steps, then Show more.** Paste an assignment with 7 or more steps showing "Showing 5 of 7". Press Change my steps, change a step, Done changing: the preview lists exactly your steps, with no "Showing" line and no Show more steps button. Start runs those.
+4. **Delete all of this.** In What the app remembers press Delete all of this: "No, keep it" has the keyboard focus. Press it: everything is still there.
+5. **Thoughts hint.** Park a thought; on home the hint says "You can read or delete these in What the app remembers."
+6. **Load a copy.** The file button looks like the app's other buttons.
+
+## Keeping data safe (web, 2026-12-02)
+On the deployed site (https), on each kind of device you can:
+1. **Chrome or Edge on a computer or Android phone.** Open the app, use it for a minute, then Me, **Keep my steps safe**. One line says whether the browser has agreed to keep your data ("has agreed" or "hasn't agreed yet"). Come back on a later day: it is more likely to say "agreed". Neither answer is a problem. No red, no warning.
+2. **Add to home screen on Android.** If the browser offers it, Me shows **Add to my home screen**. Press it, accept the browser's question: "Added. Look for it on your home screen." The app opens full screen with the olive icon and the name **Ben's Steps**.
+3. **iPhone or iPad, in Safari.** On the second visit (after hiding the welcome note) Today shows "Add this app to your Home Screen to keep your steps safe: tap Share, then Add to Home Screen." with **More about this** (opens Me, which gives the same steps) and **Hide this note** (gone for good in this browser). Follow the steps. The app on the Home Screen opens full screen; Me now says "This app is on your home screen." and Today shows no note.
+4. **Other iPhone browsers (Chrome, Firefox).** Me says to open the page in Safari to add it. Today shows no note.
+5. **Firefox on a computer.** No popup appears on its own. Me has **Ask my browser to keep my data**; pressing it shows Firefox's own question. After you answer, the line updates.
+6. **Safari's 7-day rule (iPhone, optional, takes a week).** In Safari (not the Home Screen app), save a step, then use Safari on other sites for 8 days without opening this app. Open the app: note whether your steps are still there. Then repeat with the Home Screen app. Send me the result either way.
+7. **Save a copy is complete.** Finish an assignment with a class, add a note in My profile, rate an AI line if you have a helper. Me, Save a copy. Delete everything. Load the copy: the preview lists the classes and the short lines the app kept, plus the steps and notes. After loading, typing the class offers "Use my ... steps from last time".
+8. **Loading a copy keeps this device's own settings.** Turn on Read aloud and the AI on this device in Settings, then load a copy. Both are still on. Your AI helpers are still there.
+9. **Another address.** Open the app at a different address (for example without `www.`, or `http://`). It starts empty. That is expected; the redirect from other addresses to the main one is a server setting for later.
 

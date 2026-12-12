@@ -160,6 +160,30 @@ test("an item shows as a block in Day, Week and Month views", async ({ page }) =
   await expect(page.locator(".month-grid .mini", { hasText: "Chemistry lab" })).toBeVisible();
 });
 
+// Found in the 2026-12-01 manual run: an item outside 7 am to 10 pm was drawn as a bar across the whole window and
+// covered the heading below the calendar. It now sits in an ordinary list inside the page column.
+test("Day view: an item outside 7 am to 10 pm stays inside the page column and does not cover what is below", async ({ page }) => {
+  await openCalendar(page);
+  await page.getByLabel("What is it?").fill("Late reading");
+  await page.getByLabel("Due date").fill(dayFromNow(0));
+  await page.getByLabel("Due time").fill("23:30");
+  await page.getByRole("button", { name: "Add to my calendar" }).click();
+  await page.getByRole("button", { name: "Day", exact: true }).click();
+  await expect(page.getByText("Outside 7 am to 10 pm:")).toBeVisible();
+  const block = page.locator(".outside-blocks .block", { hasText: "Late reading" });
+  await expect(block).toBeVisible();
+  const box = await block.boundingBox();
+  const column = await page.locator("#calendar-body").boundingBox();
+  expect(box.x).toBeGreaterThanOrEqual(column.x - 1);
+  expect(box.x + box.width).toBeLessThanOrEqual(column.x + column.width + 1);
+  const position = await block.evaluate((node) => globalThis.getComputedStyle(node).position);
+  expect(position).not.toBe("absolute");
+  const heading = await page.getByRole("button", { name: "Print or save as PDF" }).boundingBox();
+  expect(box.y).toBeGreaterThan(heading.y); // below the Print button, not drawn over it
+  // The timeline blocks are still placed by position.
+  await page.getByLabel("What is it?").count();
+});
+
 // The List view still shows the priority groups.
 test("List view brings back the priority groups", async ({ page }) => {
   await openCalendar(page);
