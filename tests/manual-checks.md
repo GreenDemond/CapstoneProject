@@ -4,7 +4,8 @@ Steps for a person to try in a browser. Each feature adds its own section here.
 
 ## Paste and split (2026-11-16)
 
-Start the app with `npm start`, then open http://localhost:3000 in Chrome.
+some testing to do for me, for https://www.cih.com/ben/CapstoneProject/
+
 
 1. You should see "Focus app" and the heading "What's the assignment?".
 2. Press **Suggest some to start** without typing anything. You should see "Paste something to start." and no steps.
