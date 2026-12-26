@@ -104,6 +104,13 @@ public final class MeModel {
 
   public var stepTipsHidden: Bool { settings().stepTipsHidden }
 
+  /// "Use AI to suggest steps", shown on the assignment screen.
+  public var useAIForSteps: Bool { settings().useAIForSteps }
+
+  public func setUseAIForSteps(_ on: Bool) {
+    change { $0.useAIForSteps = on }
+  }
+
   public func setStepTipsHidden(_ hidden: Bool) {
     change { $0.stepTipsHidden = hidden }
   }
@@ -169,6 +176,14 @@ public final class MeModel {
   public func setLength(_ id: String) {
     guard lengths.contains(where: { $0.id == id }) else { return }
     change { $0.lengths["all"] = id }
+  }
+
+  // MARK: The assignment in Talk (TALK1)
+
+  public var shareAssignment: Bool { settings().shareAssignmentInTalk }
+
+  public func setShareAssignment(_ on: Bool) {
+    change { $0.shareAssignmentInTalk = on }
   }
 
   // MARK: About how I work (HOW1)

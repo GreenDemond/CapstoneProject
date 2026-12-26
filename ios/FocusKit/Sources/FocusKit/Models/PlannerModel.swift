@@ -16,10 +16,22 @@ public final class PlannerModel {
   public var onStart: (SavedWork) -> Void = { _ in }
   /// The step coach, when the phone has an AI. Without it everything uses the starter steps.
   public var coach: StepCoach?
+  /// "Use AI to suggest steps". Off: steps and ideas are made with no AI. Set by the app, which
+  /// holds the settings.
+  public var useAI: () -> Bool = { true }
+  /// Makes steps from the assignment's own words. The default finds nothing, so the starter steps
+  /// are used.
+  public var stepMaker: any StepMaking = NoStepMaker()
+  /// Two or more kinds of work the assignment offers, waiting for the student to say which.
+  public private(set) var workChoice: WorkChoice?
+  /// Where the steps came from, when the step maker made them.
+  public var madeLine: String? { draft.madeLine }
   /// A calm line about what the AI did (for example, that starter steps were used instead).
   public private(set) var aiNote: String?
   /// The AI is working on a suggestion.
   public private(set) var thinking = false
+  /// Goes up with each request and on `reset`, so only the newest request may change anything.
+  private var aiRun = 0
   /// The split-nudge question move. Nil means no AI, so no Ask me a question link.
   public var nudgeMove: CoachMove?
   /// The label of the student's own AI service when it is the one in use. Set by the app model.
@@ -57,6 +69,12 @@ public final class PlannerModel {
     public let fromAI: Bool
   }
 
+  /// The kinds of work to choose from, and the question to ask.
+  public struct WorkChoice: Equatable, Sendable {
+    public let options: [String]
+    public let line: String
+  }
+
   private let content: Content
   private let store: any Store
   private let clock: any AppClock
@@ -80,6 +98,8 @@ public final class PlannerModel {
     idea = nil
     thinking = false
     showEmptyNote = false
+    workChoice = nil
+    aiRun += 1  // a reply still on its way is dropped
   }
 
   // MARK: Assignment
@@ -90,6 +110,7 @@ public final class PlannerModel {
     draft.truncated = raw.utf16.count > limit
     draft.text = Text.cut(raw, to: limit)
     showEmptyNote = false
+    workChoice = nil  // the question was about the old words
     persist()
   }
 
@@ -113,15 +134,19 @@ public final class PlannerModel {
   /// True once the student has picked a kind in this run (a chip or Use this). Memory only: after
   /// a relaunch with the kind still "Something else", the suggestion may show again.
   public private(set) var kindPicked = false
-  @ObservationIgnored private var heuristicCache: (text: String, kind: String?, lines: [String])?
+  @ObservationIgnored private var heuristicCache:
+    (text: String, kind: String?, lines: [String], core: String?)?
 
-  private func heuristics() -> (kind: String?, lines: [String]) {
+  private func heuristics() -> (kind: String?, lines: [String], core: String?) {
     let text = PastedText.clean(draft.text)
-    if let cached = heuristicCache, cached.text == text { return (cached.kind, cached.lines) }
+    if let cached = heuristicCache, cached.text == text {
+      return (cached.kind, cached.lines, cached.core)
+    }
     let kind = Heuristics.suggestKind(text)
     let lines = Heuristics.findRequirements(text)
-    heuristicCache = (text, kind, lines)
-    return (kind, lines)
+    let core = Heuristics.coreTask(text)
+    heuristicCache = (text, kind, lines, core)
+    return (kind, lines, core)
   }
 
   /// The kind the pasted text clearly points at, only while the kind is still "Something else", the
@@ -147,6 +172,47 @@ public final class PlannerModel {
   /// Lines from the pasted text that say what the finished work must have, copied exactly. At most
   /// six. Empty when there are none. Not saved.
   public var requirementLines: [String] { heuristics().lines }
+
+  /// "The main thing": the first sentence when it starts with a task word, copied exactly, and only
+  /// when it is not already one of the requirement lines.
+  public var coreTaskLine: String? {
+    let found = heuristics()
+    guard let core = found.core, !found.lines.contains(core) else { return nil }
+    return core
+  }
+
+  @ObservationIgnored private var dueCache: (text: String, today: Date, found: [DueDates.Due])?
+
+  /// What the assignment says is due, for Apple's event sheet. Worked out again when the text or
+  /// the day changes. Not saved.
+  public var dueDates: [DueDates.Due] {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = .current
+    let text = PastedText.clean(draft.text)
+    let today = calendar.startOfDay(for: clock.now)
+    if let cached = dueCache, cached.text == text, cached.today == today { return cached.found }
+    let found = DueDates.find(text, now: clock.now, calendar: calendar)
+    dueCache = (text, today, found)
+    return found
+  }
+
+  /// True when the draft already has this line as a step (as it would be added). Worked out from
+  /// the draft each time, so deleting or replacing the step shows "Add as a step" again.
+  public func isAdded(_ line: String) -> Bool {
+    let wanted = Text.cut(Text.trimmed(line), to: content.limits.stepLength)
+    return !wanted.isEmpty && draft.steps.contains { Text.trimmed($0.text) == wanted }
+  }
+
+  /// "Add as a step": the student chose this line, so it is appended as a step, cut to the step
+  /// length. Only in the editor; a second tap on the same line does nothing.
+  @discardableResult
+  public func addRequirementAsStep(_ line: String) -> Bool {
+    let text = Text.trimmed(line)
+    guard draft.stage == .editor, !text.isEmpty, !isAdded(text),
+      addStep(Text.cut(text, to: content.limits.stepLength)) != nil
+    else { return false }
+    return true
+  }
 
   public func setStepCount(_ count: Int) {
     guard Self.stepCounts.contains(count) else { return }
@@ -177,6 +243,8 @@ public final class PlannerModel {
     forgetNudges()
     for text in chosen { append(text) }
     draft.fromAI = false
+    draft.mixedAI = false
+    draft.madeLine = nil
     draft.aiClass = nil
     // The student did not write these this time, so What I did counts them as suggested.
     draft.suggested = true
@@ -186,26 +254,45 @@ public final class PlannerModel {
     return true
   }
 
+  /// There is an AI to switch on or off.
+  public var hasAI: Bool { coach?.isAvailable == true }
+
   public var hasAssignmentText: Bool {
     !PastedText.clean(draft.text).isEmpty
   }
 
-  /// "Suggest some to start": starter steps open in the editor, never on the work screen.
+  /// "Suggest some to start": steps made from the assignment, or the starter steps when there is
+  /// nothing to go on. They open in the editor, never on the work screen. When the assignment
+  /// offers two kinds of work, this only asks which one; `chooseWork` goes on from there.
   @discardableResult
-  public func makeSuggested() -> Bool {
+  public func makeSuggested(pick: String? = nil) -> Bool {
     guard hasAssignmentText else {
       showEmptyNote = true
       return false
     }
-    let all = StarterSteps.steps(
-      for: draft.kindId, pastedText: PastedText.clean(draft.text), in: content,
-      chunkCount: draft.stepCount)
-    let chosen = all.prefix(draft.stepCount)
+    workChoice = nil
+    let chosen: [String]
+    var made: String?
+    let text = PastedText.clean(draft.text)
+    switch stepMaker.make(from: text, kindId: draft.kindId, count: draft.stepCount, pick: pick) {
+    case .choice(let options, let line):
+      workChoice = WorkChoice(options: options, line: line)
+      return false
+    case .steps(let steps, let show, let line):
+      chosen = steps.prefix(show).map { Text.cut($0, to: content.limits.stepLength) }
+      made = line
+    case nil:
+      let all = StarterSteps.steps(
+        for: draft.kindId, pastedText: text, in: content, chunkCount: draft.stepCount)
+      chosen = Array(all.prefix(draft.stepCount))
+    }
     draft.steps = []
     draft.nextId = 0
     draft.nudgeDismissed = []
     forgetNudges()
     draft.fromAI = false
+    draft.mixedAI = false
+    draft.madeLine = made
     draft.aiClass = nil
     draft.reusedFromClass = nil
     draft.suggested = true
@@ -213,6 +300,12 @@ public final class PlannerModel {
     draft.stage = .editor
     persist()
     return true
+  }
+
+  /// The student said which kind of work they are doing.
+  public func chooseWork(_ option: String) {
+    guard let workChoice, workChoice.options.contains(option) else { return }
+    makeSuggested(pick: option)
   }
 
   /// "Suggest some to start": the AI's steps when it is on and they pass every check, otherwise the
@@ -224,11 +317,14 @@ public final class PlannerModel {
     }
     guard !thinking else { return }
     aiNote = nil
-    guard let coach, coach.isAvailable else {
+    guard useAI(), let coach, coach.isAvailable else {
       makeSuggested()
       return
     }
     thinking = true
+    aiRun += 1
+    let run = aiRun
+    let asked = draft
     let kindLabel = content.kinds.first { $0.id == draft.kindId }?.label ?? "Something else"
     let course = draft.course
     let lines = recordLines(course)
@@ -236,7 +332,18 @@ public final class PlannerModel {
       assignment: PastedText.clean(draft.text), kindLabel: kindLabel, count: draft.stepCount,
       facts: lines.map { CoachText.fact($0.kind.rawValue, $0.text, content: content) },
       about: aboutWork())
+    guard run == aiRun else { return }  // Delete everything, or a newer request
     thinking = false
+    // The student may have typed steps, gone back to theirs, or changed the assignment while the AI
+    // was thinking. What they did stays, and the reply is not used.
+    guard draft.stage == asked.stage, draft.text == asked.text, draft.steps == asked.steps else {
+      if case .trustedAdult = outcome {
+        aiNote = content.safety.line
+      } else if draft.stage == .assignment, !draft.text.isEmpty, draft.text != asked.text {
+        aiNote = Words.stoppedForChange
+      }
+      return
+    }
     switch outcome {
     case .steps(let steps):
       // The label names a class only when that class's kept steps were sent and AI steps are used.
@@ -261,14 +368,23 @@ public final class PlannerModel {
     aiNote = nil
     let kindLabel = content.kinds.first { $0.id == draft.kindId }?.label ?? "Something else"
     let have = draft.steps.map { Text.trimmed($0.text) }
-    if let coach, coach.isAvailable {
+    if useAI(), let coach, coach.isAvailable {
       thinking = true
+      aiRun += 1
+      let run = aiRun
+      let asked = draft
       let lines = recordLines(draft.course)
       let outcome = await coach.idea(
         assignment: PastedText.clean(draft.text), kindLabel: kindLabel, stepsSoFar: have,
         facts: lines.map { CoachText.fact($0.kind.rawValue, $0.text, content: content) },
         about: aboutWork())
+      guard run == aiRun else { return }
       thinking = false
+      // An idea for another assignment or another screen is not shown.
+      guard draft.stage == asked.stage, draft.text == asked.text else {
+        if case .trustedAdult = outcome { aiNote = content.safety.line }
+        return
+      }
       switch outcome {
       case .idea(let text):
         idea = Idea(text: text, fromAI: true)
@@ -280,8 +396,12 @@ public final class PlannerModel {
         break
       }
     }
-    let starter = StarterSteps.steps(
-      for: draft.kindId, pastedText: PastedText.clean(draft.text), in: content)
+    let text = PastedText.clean(draft.text)
+    var starter = StarterSteps.steps(for: draft.kindId, pastedText: text, in: content)
+    let made = stepMaker.make(from: text, kindId: draft.kindId, count: draft.stepCount, pick: nil)
+    if case .steps(let steps, _, _) = made {
+      starter = steps.map { Text.cut($0, to: content.limits.stepLength) } + starter
+    }
     let lowered = Set(have.map { $0.lowercased() })
     idea = starter.first { !lowered.contains($0.lowercased()) }.map {
       Idea(text: $0, fromAI: false)
@@ -295,7 +415,10 @@ public final class PlannerModel {
     self.idea = nil
     if addSaid(idea.text) {
       draft.suggested = true
-      if idea.fromAI { draft.fromAI = true }
+      if idea.fromAI {
+        if !draft.fromAI { draft.mixedAI = true }
+        draft.fromAI = true
+      }
     }
     persist()
   }
@@ -319,6 +442,8 @@ public final class PlannerModel {
     for text in chosen { append(text) }
     if let kindId, content.kinds.contains(where: { $0.id == kindId }) { draft.kindId = kindId }
     draft.fromAI = true
+    draft.mixedAI = false
+    draft.madeLine = nil
     draft.aiClass = nil
     draft.reusedFromClass = nil
     draft.suggested = true
@@ -339,10 +464,13 @@ public final class PlannerModel {
     draft.nudgeDismissed = []
     forgetNudges()
     draft.fromAI = false
+    draft.mixedAI = false
     draft.aiClass = nil
     draft.suggested = false
     draft.reusedFromClass = nil
+    draft.madeLine = nil
     idea = nil
+    workChoice = nil
     draft.stage = .saying
     showEmptyNote = false
     persist()
@@ -467,10 +595,17 @@ public final class PlannerModel {
   /// The gentle nudge: the step has " and " in it, or is long. Not shown again after No.
   public func looksLikeTwo(_ id: Int) -> Bool {
     guard let step = draft.steps.first(where: { $0.id == id }),
-      !draft.nudgeDismissed.contains(id)
+      !draft.nudgeDismissed.contains(id),
+      // The app's own starter steps are never flagged, only what the student writes or edits.
+      !ownStepTexts.contains(Text.trimmed(step.text))
     else { return false }
     return Self.splitParts(Text.trimmed(step.text)) != nil
       && (Self.andRange(in: step.text) != nil || step.text.count > 90)
+  }
+
+  /// The exact words of the app's own steps: every kind's starter steps and the two-minute step.
+  private var ownStepTexts: Set<String> {
+    Set(content.kinds.flatMap(\.starterSteps).map { Text.trimmed($0) } + [content.twoMinuteStep])
   }
 
   /// The AI's question for this step in place of the fixed nudge line, while the text is unchanged.
@@ -649,7 +784,8 @@ public final class PlannerModel {
     }
     let saved = SavedWork(
       work: Work(texts: texts), kindId: draft.kindId, savedOn: clock.now, doneLines: lines,
-      course: draft.course, plannedOn: freshPlanDate(), suggested: draft.suggested)
+      course: draft.course, plannedOn: freshPlanDate(), suggested: draft.suggested,
+      assignment: PastedText.clean(draft.text))
     do {
       try store.save(saved)
     } catch {

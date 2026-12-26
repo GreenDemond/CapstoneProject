@@ -1,6 +1,14 @@
 import { test, expect } from "@playwright/test";
 
 const ESSAY = "Write a five paragraph essay about the causes of the American Revolution. Include a clear thesis. Use at least 3 sources. Due Friday.";
+const PROBLEM_STEPS = [
+  "Do math worksheet",
+  "Do problems 1 to 3",
+  "Do problems 4 to 6",
+  "Do problems 7 and 8",
+  "Do problems 9 and 10",
+  "Mark any you are stuck on to ask about",
+];
 const WORKSHEET = "Math worksheet: do problems 1-10. Show your work for each one.";
 
 // Main path: the app suggests a kind, the student taps it, and the lines the assignment
@@ -23,7 +31,7 @@ test("a kind is suggested, tapping Use this picks it, and the assignment's own l
   await page.getByRole("button", { name: "Suggest some to start" }).click();
   await expect(page.getByRole("heading", { name: "What your assignment says" })).toBeVisible();
   await expect(page.getByText("Copied from what you pasted. Does each one have a step?")).toBeVisible();
-  await expect(page.locator("#requirements-list li")).toHaveText(["Include a clear thesis.", "Use at least 3 sources.", "Due Friday."]);
+  await expect(page.locator("#requirements-list li")).toHaveText([/^Include a clear thesis\. /, /^Use at least 3 sources\. /, /^Due Friday\. /]);
 });
 
 // The student's own choice wins: picking a kind first means no suggestion is ever shown.
@@ -40,8 +48,8 @@ test("a range of problems becomes chunks, and the requirement line is shown", as
   await page.getByLabel("Assignment text").fill(WORKSHEET);
   await page.getByRole("button", { name: "Use this" }).click();
   await page.getByRole("button", { name: "Suggest some to start" }).click();
-  await expect(page.locator("#steps li")).toHaveText(["Do problems 1 to 2", "Do problems 3 to 4", "Do problems 5 to 6", "Do problems 7 to 8", "Do problems 9 to 10"]);
-  await expect(page.locator("#requirements-list li")).toHaveText(["Show your work for each one."]);
+  await expect(page.locator("#steps li")).toHaveText(PROBLEM_STEPS);
+  await expect(page.locator("#requirements-list li")).toHaveText([/^Show your work for each one\. /]);
 });
 
 // Awkward path 1: nonsense and an empty box give no suggestion and no box.
@@ -70,7 +78,7 @@ test("a requirement line containing HTML is shown as plain text", async ({ page 
   await page.getByLabel("Assignment text").fill("You must include <b>bold</b> and <img src=x onerror=window.hacked=1> words.");
   await page.getByRole("button", { name: "Something else" }).click();
   await page.getByRole("button", { name: "Suggest some to start" }).click();
-  await expect(page.locator("#requirements-list li")).toHaveText("You must include <b>bold</b> and <img src=x onerror=window.hacked=1> words.");
+  await expect(page.locator("#requirements-list li")).toHaveText("You must include <b>bold</b> and <img src=x onerror=window.hacked=1> words. Add as a step");
   await expect(page.locator("#requirements-list b, #requirements-list img")).toHaveCount(0);
   expect(await page.evaluate(() => globalThis.hacked)).toBeUndefined();
 });

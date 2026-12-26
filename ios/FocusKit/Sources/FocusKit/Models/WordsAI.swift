@@ -55,9 +55,28 @@ extension Words {
 }
 
 extension Words {
+  public static let useAIForSteps = "Use AI to suggest steps"
+  public static let stepsWithAI = "On: an AI suggests your steps."
+  public static let stepsWithoutAI = "Off: steps come from your assignment, with no AI."
+  public static let stepsNoAIReady = "No AI is ready, so steps come from your assignment."
+  /// The same words as the website (`BY_AI` and `WITHOUT_AI` in js/logic/step-words.js).
+  public static let madeByAI = "Made by AI"
+  public static let madeWithoutAI = "Made without AI"
+  /// `SOME_AI` on the website.
+  public static let someFromAI = "Some steps are from AI"
+  public static let someFromAINote =
+    "You wrote this list and took an idea from the AI. Change any you like."
+  public static let stoppedForChange =
+    "You changed the assignment, so I stopped. Tap Suggest some to start when you're ready."
   public static let aiSuggestedLabel = "Suggested by the AI. Change any you like."
   public static let coachFallback =
     "The AI's steps weren't usable, so these are starter steps. Change any you like."
+  /// On the look-back, only when the student's own AI service is in use.
+  public static func reflectionSent(to service: String, goal: Bool) -> String {
+    goal
+      ? "Done sends your answers and your goal to \(service)."
+      : "Done sends your answers to \(service)."
+  }
   public static let coachThinking = "Thinking of some steps"
   public static let giveIdea = "Give me an idea"
   public static let ideaUse = "Use it"
@@ -141,11 +160,12 @@ extension Words {
     "Never stored: audio, a name, an age, a school, a diagnosis, contacts, or location.",
     "No account and no sync. Your things stay on this device and, when \"Include in my backup\" is on (it starts on), in your own backup, in iCloud or on your computer. You can switch that off in Me. Delete everything clears this device; an older backup keeps its copy until your device makes a new one.",
     "Your voice is turned into words on this device. It is never recorded and never leaves it.",
-    "The AI runs on this device unless you add your own AI service in Me and choose it on Talk. Messages to the AI on this device do not leave it.",
+    "The AI runs on this device unless you add your own AI service in Me and choose it in the app. Messages to the AI on this device do not leave it.",
     "Leaves this device only when you ask: Look it up sends the words you search for to Wikipedia. Opening a source is a normal visit to that website.",
-    "Only if you add an AI service in Me and choose it on Talk (none is added at first): your chat messages, the step and assignment text the step coach uses, and this app's rules (with your AI guide) are sent to the address you entered for that service, and that service's own privacy rules apply. Your key for it is kept only in this device's Keychain, is never in a backup, and is sent only to that address. If that address starts with http:// instead of https://, what is sent to it is not encrypted.",
+    "Only if you add an AI service in Me and choose it, on Talk or where you make steps (none is added at first): your chat messages; the assignment, class, kind of work and steps you ask for help with; what you type in the Stuck boxes; your weekly look-back answers; and a few short lines about how you have worked before, such as steps you kept for that class or how long a timer felt right. What you wrote about how you work, and your goal, are sent only if you turned that on. These go with this app's rules (with your AI guide) to the address you entered for that service, and that service's own privacy rules apply. Your key for it is kept only in this device's Keychain, is never in a backup, and is sent only to that address. If that address starts with http:// instead of https://, what is sent to it is not encrypted.",
     "Check connection sends one short test message, not your words, and that service's key, to the address you entered for that service.",
     "Look up models, if you tap it, asks the address you entered for that service for its list of model names, with that service's key. It sends none of your words.",
+    "Put it on my calendar opens Apple's event sheet. If you save it, the event goes into the calendar you pick, and that calendar's own account (such as iCloud, Google or a school) may copy it to its servers. The app keeps no copy, and Delete everything does not remove it.",
     "Nothing else. No analytics, no crash reports, no ads, and no code from anyone else.",
     "Asked only when first needed, with one sentence each: the microphone.",
   ]
@@ -186,6 +206,48 @@ extension Words {
   public static let aboutNote =
     "Only you write this. It stays on this iPhone. When you chat or ask for steps with an AI service you added, it is sent to that service along with your messages or your assignment. With Apple's AI on this iPhone it doesn't leave the phone. You don't need to say why, or name anything medical. A backup made earlier may still hold older text."
   public static func aboutLeft(_ n: Int) -> String { "\(n) letters left" }
+  // WEB2
+  public static func pickupWhere(kind: String?, step: Int, of total: Int) -> String {
+    kind.map { "\($0), step \(step) of \(total)" } ?? "Step \(step) of \(total)"
+  }
+  public static let mainThingLabel = "The main thing:"
+  public static let addAsStep = "Add as a step"
+  public static let addedAsStep = "Added"
+  // CAL1. Draft wording: the parent and Ben to confirm.
+  public static let calendarTitle = "Ben's Steps: time to start"
+  public static let putOnCalendar = "Put it on my calendar"
+  public static func putDueOnCalendar(_ title: String) -> String {
+    "Put \"\(title)\" on my calendar"
+  }
+  public static let calendarShowStep = "Show my step in the title"
+  public static let calendarWarning =
+    "The calendar you pick, and anyone who can see it, will see these words, and so will any alert you set. School and family calendars may be seen by others."
+  public static let calendarAdded = "Added. You can change or delete it in Calendar."
+  // TALK1
+  public static let shareAssignmentSwitch = "Let the AI see my assignment in Talk"
+  public static let shareAssignmentNote =
+    "Off at first. When on, Talk sends the assignment you pasted, and the class if you typed one, along with your messages. With Apple's AI on this iPhone it doesn't leave the phone. The assignment is saved on this iPhone, even with this off, until you finish the steps, start new ones or delete everything. It is in your backup if the backup switch is on, and a backup made earlier may still hold older text."
+  public static func talkingAboutAssignment(_ preview: String) -> String {
+    "Talking about your assignment: \(preview)"
+  }
+  public static let talkStopSharing = "Stop sharing"
+  public static let talkAssignmentOffer =
+    "Your assignment isn't shared with the AI. Share it turns on a setting in Me that you can turn off."
+  public static func talkAssignmentGoesTo(_ label: String) -> String {
+    "Your assignment goes to \(label) along with your messages."
+  }
+  public static let talkAssignmentStays =
+    "Your assignment stays on this iPhone. Apple's AI here does not send it anywhere."
+  public static let talkShareIt = "Share it"
+  // KEY1
+  public static func ownAIReuseButton(label: String, host: String) -> String {
+    "Use the same key as \(label) (\(host))"
+  }
+  public static func ownAIReuseChosen(label: String) -> String {
+    "The key from \(label) will be used. If you change that key later, copy it again."
+  }
+  public static let ownAIReuseUnavailable =
+    "That key can't be used for this address any more. Paste the key instead."
   // HEUR1
   public static func looksLike(_ kind: String) -> String { "Looks like: \(kind)." }
   public static let useThis = "Use this"
@@ -266,7 +328,7 @@ extension Words {
 
   /// Shown before a service can be added. No address yet, so it speaks of "the address you entered".
   public static let ownAIDisclosure =
-    "When you choose one of these services on Talk, your chat messages, the step and assignment text the step coach uses, and this app's rules (with your AI guide) are sent to the address you entered for it. That service's own privacy rules apply to them. Until you choose one, nothing is sent."
+    "When you choose one of these services, every AI button in the app uses it. Your chat messages; the assignment, class, kind of work and steps you ask for help with; what you type in the Stuck boxes; your weekly look-back answers; a few short lines about how you have worked before, such as how long a timer felt right; and this app's rules (with your AI guide) are sent to the address you entered for it. What you wrote about how you work, and your goal, are sent only if you turned that on. That service's own privacy rules apply to them. Until you choose one, nothing is sent."
 
   public static let meBackup = "Include in my backup"
   public static let meBackupNote =
@@ -290,8 +352,9 @@ extension Words {
 
 extension Words {
   /// Shown at the foot of About, so a tester can say which build they have.
+  /// The tag is the same as the website's; the other two are Apple's version and build.
   public static func appVersion(_ version: String, build: String) -> String {
-    "Version \(version) (build \(build))"
+    "Version \(AppTag.value) (\(version), build \(build))"
   }
 }
 

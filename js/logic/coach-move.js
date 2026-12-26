@@ -6,7 +6,7 @@ import { cleanGuide } from "./chat.js";
 import { aboutLines, aboutProblemInReply } from "./about-me.js";
 import { looksFinished } from "./answer-guard.js";
 import { containsSignal, SAFETY_WORD } from "./safety.js";
-import { kindLabel, parseSteps, STEP_RULES } from "./step-coach.js";
+import { kindLabel, readReplyLines, STEP_RULES } from "./step-coach.js";
 import { isProcessStep } from "./chat-steps.js";
 import { SPLIT_QUESTION } from "./step-editor.js";
 import { target as lengthTarget } from "./block-length.js";
@@ -165,9 +165,11 @@ export function hasLongQuote(text) {
   return /["\u201c][^"\u201d]{25,}["\u201d]/.test(text);
 }
 
-// A colon followed by a sentence: that is content, not a step.
+// A colon, then 40 or more characters or four or more words: that is a sentence, not a step. The colon in a time such
+// as 3:30 does not count.
 export function hasColonSentence(text) {
-  return /:\s*\S.{40,}/.test(text);
+  const plain = text.replace(/\d:\d/g, "");
+  return /:\s*\S.{40,}/.test(plain) || /:\s*\S+(?:\s+\S+){3,}/.test(plain);
 }
 
 const QUESTION_WORDS = new Set(["what", "how", "which", "where", "when", "who", "could", "would", "is", "are", "do", "does", "did", "can"]);
@@ -312,7 +314,9 @@ export const IDEA_THINKING = "Thinking of a step...";
 export const IDEA_FROM_AI = "An idea from the AI:";
 export const IDEA_USE = "Use it";
 export const IDEA_NO = "No thanks";
-export const IDEA_CALM_LINE = "No idea came this time. Your own small first step is a good place to start.";
+// With no AI, the switch off, or a reply that can't be used: the next built-in step, the same as on the iPhone.
+export const IDEA_BUILT_IN = "An idea for this kind of work:";
+export const IDEA_NONE_LINE = "You have all the starter ideas. Add your own.";
 export const IDEA_NEEDS_TEXT_LINE = "Paste the assignment first, then I can give an idea.";
 export const IDEA_MAX_STEPS = 30;
 
@@ -349,7 +353,7 @@ export function readIdeaReply(content, stepsSoFar = [], aboutMe = null) {
   if (containsSignal(content, SAFETY_WORD)) {
     return { trustedAdult: true };
   }
-  const steps = parseSteps(content);
+  const steps = readReplyLines(content);
   if (steps.length === 0 || !steps.every((step) => isProcessStep(step, STEP_LENGTH))) {
     return { fallback: true };
   }
@@ -480,7 +484,7 @@ export function tidyFacts({ on = "", tried = "", dontGet = "" }) {
 
 // ---------------------------------------------------------------------------------------------------------
 // Weekly look-back reply (C5 with PROG2). After a tap that says what it sends: the student's answers and, only when
-// their goal is showing, the goal. One short line comes back, or the fixed "Noted. Same two questions next week."
+// their goal is showing, the goal. One short line comes back, or the fixed "Noted. Same questions next week."
 
 export const REFLECT_FACT_LABELS = {
   helped: "What helped this week",

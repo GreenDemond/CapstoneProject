@@ -73,7 +73,7 @@ test("a looping reply is rejected, even with different marks and case", () => {
 });
 
 test("a reply that breaks the step check is still rejected", () => {
-  assert.deepEqual(readDeviceReply("Understand the topic completely.\nTake notes.", 3), { fallback: "notProcess" });
+  assert.deepEqual(readDeviceReply("The topic is complicated.\nTake notes.", 3), { fallback: "notProcess" });
   assert.deepEqual(readDeviceReply("", 3), { fallback: "nothing" });
   assert.deepEqual(readDeviceReply(undefined, 3), { fallback: "nothing" });
 });
@@ -90,6 +90,14 @@ test("the engine: Chrome's AI first, then Gemma with WebGPU, else none", () => {
   assert.equal(chooseEngine({ chromeState: null, webGpu: true }), "gemma");
   assert.equal(chooseEngine({ chromeState: null, webGpu: false }), null);
   assert.equal(chooseEngine({ chromeState: "something new", webGpu: undefined }), null);
+});
+
+test("the 860 MB model is not offered on an iPhone or iPad, or with less than 8 GB of memory", () => {
+  assert.equal(chooseEngine({ chromeState: null, webGpu: true, ios: true }), null);
+  assert.equal(chooseEngine({ chromeState: null, webGpu: true, ios: false, memoryGb: 4 }), null);
+  assert.equal(chooseEngine({ chromeState: null, webGpu: true, ios: false, memoryGb: 8 }), "gemma");
+  assert.equal(chooseEngine({ chromeState: null, webGpu: true, ios: false, memoryGb: undefined }), "gemma"); // the browser does not say
+  assert.equal(chooseEngine({ chromeState: "available", webGpu: true, ios: false, memoryGb: 4 }), "chrome"); // Chrome's own is its own choice
 });
 
 test("each engine has a plain line", () => {

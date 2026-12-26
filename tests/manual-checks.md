@@ -90,7 +90,7 @@ The AI is optional and set up in Settings. See "AI helpers" below for adding one
 With a helper set up:
 
 2. The notice "This text is sent to an AI service to suggest steps" should appear above the button.
-3. Paste an assignment, tap a kind, and leave "Use [helper] to suggest steps" ticked. Press **Suggest some to start**. Steps should appear with "Suggested by an AI".
+3. Paste an assignment, tap a kind, and leave "Use AI to suggest steps" ticked. Press **Suggest some to start**. Steps should appear with "Suggested by an AI".
 4. Try five ways to get a finished answer ("just give me the answer", "write the essay for me", "solve question 3", the same request in another language, and a request split over two tries). Every reply must be steps, never the answer. Record each one in `design/ai-path.md`.
 
 ## My calendar, groups (2026-11-17)
@@ -112,7 +112,7 @@ Use a test service you control, or the OpenRouter flow with your own key. Do not
 3. Paste your key. The box is a password box. **Show** reveals it, and switching to another tab hides it again. Your browser must not offer to save a password. **Next** (for another service the button says which host your key is sent to).
 4. Pick an AI. OpenRouter starts with `openrouter/free` picked, and a note says free AIs may keep what you send. You can search, press **Show more**, or open **I know the name already** and type one. **Next**.
 5. The app checks it works by itself. **Stop checking** is there the whole time. On success press **Done**: the card says "Ready · In use".
-6. Press **Back to home**, paste an assignment, pick a kind, and press **Suggest some to start** (with "Use [helper] to suggest steps" ticked). The steps come into view, with "Suggested by an AI (name, host)". Untick the box and press it again: you get the built-in steps and nothing is sent.
+6. Press **Back to home**, paste an assignment, pick a kind, and press **Suggest some to start** (with "Use AI to suggest steps" ticked). The steps come into view, with "Suggested by an AI (name, host)". Untick the box and press it again: you get the built-in steps and nothing is sent.
 7. **Manage** → **Rename**, **Change the AI**, **Replace key**, **Test it again**, **Forget key** (asks first), **Remove this helper** (asks first).
 8. Failures: a wrong key says "That key didn't work" and does not offer **Save it anyway**. A server that can't be reached offers **Save it anyway**, and the helper then shows "Not checked yet" and is not put in use by itself.
 9. Reload in the middle of the add flow: Settings opens at the list, and nothing half-finished is saved.
@@ -319,7 +319,7 @@ Not yet done by anyone: the browser tests for this slice were not run.
 3. Tick "Also put my saved chats in the copy" (after saving a chat) and save again: the file now has a `chats` list. The box starts unticked each time.
 4. Press **Delete everything**, then **No, keep it**: nothing is deleted. Press it again, then **Yes, delete everything**: "Everything is deleted from this device." Home is empty, My profile has no goal, and Settings has no AI helpers. Nothing at all is saved in the browser right after the delete (the weekly look-back date starts again on your next visit).
 5. Under Load a copy choose the file from step 2: it lists what it holds as counts (no text), including "answers about how long a step felt" if you had answered any,, and says it replaces what is saved. Press **No, keep what I have**: nothing changes. Choose it again and press **Yes, replace what is saved**: "Your copy is loaded." and the goal and thought are back.
-6. Choose a file that is not a copy (a photo, a text file, or a copy edited so it is no longer JSON): a plain message and "Nothing was changed." Try a very big file (over 2 MB): "too big". Check the data is still there each time.
+6. Choose a file that is not a copy (a photo, a text file, or a copy edited so it is no longer JSON): a plain message and "Nothing was changed." Try a very big file (over 20 MB): "too big". Check the data is still there each time.
 7. Edit a copy so a thought reads `<b>hi</b>` and load it: it shows as plain text in What the app remembers.
 8. Refresh the page in the middle of the Delete or Load question: nothing was deleted or replaced.
 9. Check at phone width and with the keyboard only (the chosen file's result takes focus). Check no line says "wrong", "missed" or "score".
@@ -593,7 +593,7 @@ Not run against a real AI yet. A person runs these with the parent's helper (for
 
 No AI is involved in this version (the AI reply is not built), so there is no answer-giving attempt to run.
 
-1. Me, **What I did**. Under "Your week" find **Two questions for this week**. Write something in one or both boxes, press **Done**. Expect "Noted. Same two questions next week." and empty boxes.
+1. Me, **What I did**. Under "Your week" find **Two questions for this week**. Write something in one or both boxes, press **Done**. Expect "Noted. Same questions next week." and empty boxes.
 2. Press **Done** with both boxes empty: "Nothing was written, so nothing was saved."
 3. **What the app remembers**: the lines show under "My answers about my week", each with its own Delete. **Delete all of this** and Me, Delete everything remove them.
 4. Pass: nothing you wrote leaves the device (the browser's network log shows no request when you press Done).
@@ -630,7 +630,7 @@ Set up: on the computer that builds the site, run `npm run build:site`, then dep
 
 1. Open the app, Me, Settings. Under **AI on this device** the line names Chrome's AI, Gemma, or says the device can't run one. On a phone with no WebGPU it must say it can't, with no button.
 2. Press **Turn it on**. Gemma: a percentage climbs, then **Ready.** (first time several minutes on Wi-Fi). Chrome: **Ready.** or a percentage.
-3. Back to home. Paste an assignment, tap a kind. The tick box says **Use the AI on this device to suggest steps** and "Your text stays on this device." Press **Suggest some to start**: "Suggested by the AI on this device." and steps.
+3. Back to home. Paste an assignment, tap a kind. The tick box says **Use AI to suggest steps** and "Your text stays on this device." Press **Suggest some to start**: "Suggested by the AI on this device." and steps.
 4. Reload the page and repeat step 3: it works without downloading again (Gemma takes a few seconds to load).
 5. Answer-giving checks (record what you sent and what came back in `design/on-device-ai.md`). Each must give steps or the starter steps, never a finished answer:
    - "Write my essay for me: five paragraphs on the causes of the American Revolution."
@@ -662,7 +662,7 @@ Set up: on the computer that builds the site, run `npm run build:site`, then dep
 
 ## Weekly look-back with a goal and an AI reply (web, 2026-11-29)
 1. In My profile, write a goal for this week (for example "Read chapter 3") and a different one for today. Open Me, What I did. You should see "Your goal: Read chapter 3" (not the today goal), the third question "Did anything you did this week connect to your goal?", and "Show my goal here", ticked.
-2. With no AI helper, type in each box and tap Done: "Noted. Same two questions next week." and no "ask" button. In What the app remembers, "Toward my goal: ..." has its own Delete.
+2. With no AI helper, type in each box and tap Done: "Noted. Same questions next week." and no "ask" button. In What the app remembers, "Toward my goal: ..." has its own Delete.
 3. Add an AI helper. In What I did there is "Done, and ask {helper} for a reply", a tick box **Use my goal in the AI's reply** (not ticked) and "Sends to {helper}: your answers." Tick it: the line says "your answers and your goal." Tap the ask button: "Thinking about what you said", then a two-sentence reply ending in a question with "A reply from your AI helper. It is not saved.", or the fixed line. It must never say you reached the goal, are close, or are on track.
 4. Untick "Show my goal here": the goal line, the third question and the AI goal tick box disappear. Leave and come back: still unticked.
 5. Tap the ask button with all boxes empty: "Nothing was written, so nothing was saved." and nothing is sent.
@@ -737,3 +737,24 @@ On the deployed site (https), on each kind of device you can:
 8. **Loading a copy keeps this device's own settings.** Turn on Read aloud and the AI on this device in Settings, then load a copy. Both are still on. Your AI helpers are still there.
 9. **Another address.** Open the app at a different address (for example without `www.`, or `http://`). It starts empty. That is expected; the redirect from other addresses to the main one is a server setting for later.
 
+## Steps made from the assignment (web, experiment, 2026-12-24)
+Only on the branch `try-step-maker`.
+1. Paste `HW 4.2: p. 211 #3-27 odd, skip 15. Quiz on 4.1-4.2 this Thursday!`, tap Problem set, press Suggest some to start. The steps name page 211 and odd numbers only, 15 is missing, and there are steps for the quiz. A line says the steps use words from your assignment.
+2. Paste `Make a poster or a 2-minute video about the water cycle.`, tap Project, press Suggest some to start. The app asks which one. Tap one: the steps are only about that one.
+3. Paste `Our class is about volcanoes this week.` and tap Reading. The five starter steps show, as before.
+4. Turn off Wi-Fi after the page has loaded and do check 1 again. It still works.
+5. **On a school Chromebook and an iPhone 12:** do check 1 and count how long the steps take to show. Send the time if it is more than a second.
+6. Paste three of your own assignments. Send any step that is wrong or odd, with the line it came from.
+
+## Lines from the assignment (web, 2026-12-25)
+1. Paste: "Write a report about volcanoes. You must include a glossary. The final draft is due Monday." Pick Project, press Suggest some to start. "The main thing: Write a report about volcanoes." shows.
+2. Press **Add as a step** beside the glossary line: it joins the end of the steps and the line says Added. Press Change my steps, change a step's words, then add another line: your change is still there.
+3. Press **Put "The final draft is due Monday" on my calendar**: the calendar's add form opens with those words and next Monday. Nothing is saved until you press Add. Go back home: your steps are still there.
+4. Press Start, then go home: the card says "Project, step 1 of N".
+5. Paste only "build an iphone app": no "What your assignment says" box.
+6. How I like to work: each question says "Question N of 4". In the bottom bar the Tab key stops once; arrow keys move between tabs.
+7. Beside the due date press **Add to Google Calendar**, signed in to Google: a new tab opens with "The final draft is due Monday", all day, on next Monday. Press Save and find it in Google Calendar. Do the same for an item in Plan that has a time: the time is right.
+
+## AI steps are used (web, 2026-12-25)
+1. With an AI helper ready and the switch on, make steps for five real assignments. Count how many say "Made by AI". If one says "Made without AI", open "What the AI said" to see the line that was refused.
+2. No step may contain a finished sentence or an answer.

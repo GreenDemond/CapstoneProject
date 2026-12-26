@@ -32,6 +32,7 @@ test("Suggest with 8 sends the assignment, the class, the label and 'about 8', a
   await page.getByLabel("8 steps").check();
   await page.getByRole("button", { name: "Suggest some to start" }).click();
   await expect(page.locator("#message")).toContainText("Suggested by an AI: ai.example.test. Change anything you like.");
+  await expect(page.locator("#steps-source")).toHaveText("Made by AI");
   const body = lastBody(seen);
   expect(body.messages[0].role).toBe("system");
   expect(body.messages[0].content).toContain("Give about the number of steps asked for");
@@ -49,7 +50,8 @@ test("a reply that is not made of steps falls back to the starter steps with one
   await paste(page, { kind: "Essay", className: "" });
   await page.getByRole("button", { name: "Suggest some to start" }).click();
   await expect(page.locator("#message")).toContainText("The AI's suggestions weren't steps you can do, so I left them out. Here are the starter steps instead.");
-  await expect(page.locator("#steps li").first()).toHaveText("Read the instructions again and write down what the question asks");
+  await expect(page.locator("#steps-source")).toHaveText("Made without AI");
+  await expect(page.locator("#steps li").first()).toHaveText("Read chapter 3");
   await expect(page.locator("#message")).not.toContainText("Suggested by an AI");
 });
 
@@ -159,8 +161,9 @@ test("Delete everything removes the saved assignment", async ({ page }) => {
   await startWork(page);
   await openScreen(page, "Me and my data");
   await page.getByRole("button", { name: /Delete everything/ }).first().click();
+  const reloaded = page.waitForEvent("load"); // the app starts again after deleting: look only once it has
   await page.getByRole("button", { name: /Yes, delete everything/i }).click();
-  await page.waitForLoadState();
+  await reloaded;
   const left = await page.evaluate(() => Object.keys(globalThis.localStorage).filter((k) => k.startsWith("focusapp")));
   expect(left.join(",")).not.toContain("focusapp.v1,");
   const stored = await page.evaluate((key) => globalThis.localStorage.getItem(key), STORAGE_KEY);

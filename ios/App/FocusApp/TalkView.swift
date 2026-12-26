@@ -21,6 +21,7 @@ struct ChatScreen: View {
   @State private var showingChats = false
   @State private var hints: LadderModel?
   @State private var began = false
+  @State private var replacing = false
 
   private var talk: ChatModel { model.talk }
 
@@ -105,9 +106,18 @@ struct ChatScreen: View {
             .id(turn.id)
           }
           if !talk.offeredSteps.isEmpty {
-            Button(Words.talkUseSteps) { talk.useAsSteps() }
-              .buttonStyle(QuietButtonStyle())
-              .accessibilityIdentifier("talk-use-steps")
+            Button(Words.talkUseSteps) {
+              // Ask first, as the assignment screen does: no steps are replaced silently.
+              if model.planner.wouldReplaceSteps { replacing = true } else { talk.useAsSteps() }
+            }
+            .buttonStyle(QuietButtonStyle())
+            .accessibilityIdentifier("talk-use-steps")
+            .confirmationDialog(
+              Words.replaceTitle, isPresented: $replacing, titleVisibility: .visible
+            ) {
+              Button(Words.replaceKeep) {}
+              Button(Words.replaceWithThese) { talk.useAsSteps() }
+            }
           }
           if let note = talk.saveNote {
             Text(note).font(Theme.Typography.small).foregroundStyle(Theme.Palette.quiet)
@@ -183,6 +193,39 @@ struct ChatScreen: View {
       .foregroundStyle(Theme.Palette.quiet)
       .padding(.vertical, Theme.Space.small)
       .accessibilityIdentifier("talk-privacy")
+    if talk.assignmentLineVisible {
+      HStack(spacing: Theme.Space.small) {
+        Text(verbatim: Words.talkingAboutAssignment(talk.assignmentPreview))
+          .font(Theme.Typography.small)
+          .foregroundStyle(Theme.Palette.ink)
+          .lineLimit(2)
+          .accessibilityIdentifier("talk-about-assignment")
+        Spacer(minLength: 0)
+        Button(Words.talkStopSharing) { talk.stopAssignment() }
+          .buttonStyle(LinkButtonStyle())
+          .accessibilityLabel(Words.talkStopSharing)
+          .accessibilityHint("Stops sending your assignment in this chat")
+          .accessibilityIdentifier("talk-assignment-stop")
+      }
+      .padding(.vertical, Theme.Space.small)
+      Text(talk.assignmentWhereLine)
+        .font(Theme.Typography.small)
+        .foregroundStyle(Theme.Palette.quiet)
+        .accessibilityIdentifier("talk-assignment-where")
+    } else if talk.assignmentOfferVisible {
+      HStack(spacing: Theme.Space.small) {
+        Text(Words.talkAssignmentOffer)
+          .font(Theme.Typography.small)
+          .foregroundStyle(Theme.Palette.quiet)
+          .accessibilityIdentifier("talk-assignment-offer")
+        Spacer(minLength: 0)
+        Button(Words.talkShareIt) { talk.shareAssignment() }
+          .buttonStyle(LinkButtonStyle())
+          .accessibilityHint("Turns on a setting in Me that lets the AI see your assignment")
+          .accessibilityIdentifier("talk-assignment-share")
+      }
+      .padding(.vertical, Theme.Space.small)
+    }
     if let about = talk.stepText {
       HStack(spacing: Theme.Space.small) {
         Text(verbatim: "\(Words.talkingAbout): \(about)")

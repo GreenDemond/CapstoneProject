@@ -2,7 +2,7 @@
 // wording, and its checks on the reply (ios/Shared/content.json stepCoach.rules; StepCoach.swift suggest and
 // parse). Pure logic: no screen, no network. design/prompt-comparison.md rows 1 to 12.
 import { cleanGuide } from "./chat.js";
-import { isProcessStep, whyNotStep, looksLikeAnswerContent } from "./chat-steps.js";
+import { isProcessStep, whyNotStep, looksLikeAnswerContent, startsWithDoingWord } from "./chat-steps.js";
 import { KINDS } from "./starter-steps.js";
 import { normalizeClassLabel } from "./class-label.js";
 import { normalizeStepCount } from "./step-count.js";
@@ -20,6 +20,7 @@ export const STEP_RULES = [
 
 export const EXTRA_STEPS = 3; // the count the student picks is a guide: up to this many more are kept
 export const STEP_LENGTH = 200;
+export const REPEATS_LINE = "The AI's suggestions repeated themselves, so I left them out.";
 export const NOT_PROCESS_LINE = "The AI's suggestions weren't steps you can do, so I left them out.";
 
 // The words for the kind ("Problem set"), not its id ("problem-set").
@@ -91,6 +92,8 @@ export const MAX_SHOWN_REPLY = 3000; // characters of the raw reply shown in "Wh
 // A closing line addressed to the student, and an opening line that only introduces the list.
 const CLOSING_LINE = /^(?:let me know|i hope|hope (?:this|that|it)|good luck|feel free|happy to help)\b/i;
 const INTRO_LINE = /^(?:here(?:'s| is| are)\b|sure\b|okay\b|certainly\b|below\b)/i;
+// "First, read the prompt" is the step "Read the prompt".
+const ORDER_WORD = /^(?:first|second|third|fourth|fifth|next|then|finally|lastly|now|after that)\b[,:]?\s+(?!time\b)/i;
 const DASHES = [" - ", " \u2013 ", " \u2014 ", ": "];
 
 function wordCount(text) {
@@ -109,6 +112,10 @@ function cleanReplyLine(raw) {
       .replace(/^\d{1,2}[.)]\s*/, "")
       .replace(/^step\s*\d{1,2}\s*[:.)\-\u2013\u2014]?\s*/i, "")
       .trim();
+  }
+  const rest = line.replace(ORDER_WORD, "");
+  if (rest !== line && startsWithDoingWord(rest)) {
+    line = rest.charAt(0).toUpperCase() + rest.slice(1);
   }
   let cut = -1;
   let used = "";
@@ -130,7 +137,8 @@ function cleanReplyLine(raw) {
 }
 
 // The lines of a reply as candidate steps, read forgivingly: code fences and thinking text removed, marks taken
-// off, an opening line that only introduces the list and closing remarks at the end dropped. The answer checks
+// off, an opening line that only introduces the list and closing remarks at the end dropped. The iPhone does the same
+// (StepCoach.replyLines); both run ios/Shared/cases/ai-replies.json. The answer checks
 // (isProcessStep) are not relaxed: this only decides which lines are candidates and what a line is.
 export function readReplyLines(content) {
   if (typeof content !== "string") {
@@ -153,6 +161,16 @@ export function readReplyLines(content) {
   return lines;
 }
 
+// The place of the first line that says the same as an earlier one (ignoring case and punctuation), or -1. A reply that
+// repeats itself is a loop, not a plan, so none of it is used (as on the iPhone).
+function repeatedLine(lines) {
+  const seen = new Set();
+  return lines.findIndex((line) => {
+    const key = line.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    return seen.size === seen.add(key).size;
+  });
+}
+
 // A calm, factual reason the first failing line is not a step, or null when every line passes. Quotes at most
 // WHY_WORDS characters of the line.
 export function explainRejection(content) {
@@ -169,7 +187,8 @@ export function explainRejection(content) {
     }
     return why === "tooLong" ? `Line ${n} was longer than a step should be.` : `Line ${n} looked like finished work.`;
   }
-  return null;
+  const again = repeatedLine(lines);
+  return again === -1 ? null : `Line ${again + 1} said the same thing as an earlier line.`;
 }
 
 // The raw reply as it is shown in "What the AI said": plain text, cut to MAX_SHOWN_REPLY characters.
@@ -179,7 +198,7 @@ export function shownReply(content) {
 }
 
 // Turns the reply into { trustedAdult: true }, { steps } (each one passed the process-step check, at most
-// count + 3), or { fallback: "nothing" | "notProcess" | "repeatsNote" }. One bad step means no AI steps (fails closed).
+// count + 3), or { fallback: "nothing" | "notProcess" | "repeats" | "repeatsNote" }. One bad step means no AI steps (fails closed).
 export function readSuggestReply(content, count, aboutMe = null) {
   if (containsSignal(content)) {
     return { trustedAdult: true };
@@ -190,6 +209,9 @@ export function readSuggestReply(content, count, aboutMe = null) {
   }
   if (!steps.every((step) => isProcessStep(step, STEP_LENGTH))) {
     return { fallback: "notProcess" };
+  }
+  if (repeatedLine(steps) !== -1) {
+    return { fallback: "repeats" };
   }
   if (steps.some((step) => aboutProblemInReply(step, aboutMe))) {
     return { fallback: "repeatsNote" }; // a step repeated the student's own note: fails closed like the check above

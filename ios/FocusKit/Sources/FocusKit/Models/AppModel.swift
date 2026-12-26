@@ -44,6 +44,8 @@ public final class AppModel {
   /// The student asked for a new assignment (or the app reopened with one half planned).
   public private(set) var planning: Bool
   public private(set) var saveNote: String?
+  /// Files whose newest contents could not be written, by name.
+  private var unsaved: Set<String> = []
   public private(set) var settings: Settings
   /// The student chose "Use these as my steps": the screen should show Today (the editor).
   public var showToday = false
@@ -90,6 +92,8 @@ public final class AppModel {
     self.learner = store.load(LearnerRecord.self).value ?? LearnerRecord()
     self.planner = PlannerModel(content: content, store: store, clock: clock, draft: draft)
     self.planner.coach = StepCoach(model: switcher, content: content)
+    self.planner.stepMaker = services.stepMaker
+    self.planner.useAI = { [weak self] in self?.settings.useAIForSteps ?? true }
     self.planner.nudgeMove = CoachMove(model: switcher, content: content)
     self.planner.ownServiceLabel = { [weak self] in self?.ownAI.chosen?.label }
     self.planner.aboutWork = { [weak self] in
@@ -120,6 +124,14 @@ public final class AppModel {
     self.planner.courseSteps = { [weak self] course in
       guard let self else { return [] }
       return CourseSteps.latest(forClass: course, in: self.learner)
+    }
+    self.talk.assignmentContext = { [weak self] in
+      guard let self else { return .none }
+      return AssignmentContext.current(
+        saved: self.saved, settings: self.settings, content: self.content)
+    }
+    self.talk.onShareAssignment = { [weak self] in
+      self?.updateSettings { $0.shareAssignmentInTalk = true }
     }
     self.talk.currentAIId = { [weak self] in self?.ownAI.chosenId }
     self.talk.ownServiceUsesHttp = { [weak self] in
@@ -181,6 +193,16 @@ public final class AppModel {
   }
 
   public var allDone: Bool { saved?.work.allDone ?? false }
+
+  /// "Essay, step 2 of 5": where the student is, for the pick-up screen. Nil when there is no open
+  /// step. Never says how long they were away.
+  public var pickupWhere: String? {
+    guard let saved, !saved.work.allDone,
+      let index = saved.work.steps.firstIndex(where: { !$0.done })
+    else { return nil }
+    let kind = content.kinds.first { $0.id == saved.kindId && $0.id != "other" }?.label
+    return Words.pickupWhere(kind: kind, step: index + 1, of: saved.work.steps.count)
+  }
 
   /// Which screen Today shows.
   public var showsPlanner: Bool { planning || !hasSteps }
@@ -290,6 +312,8 @@ public final class AppModel {
     let ask = choice == .done && asksRecall(kindId: saved.kindId)
     // The first step done is remembered with the same save as the step, so it cannot be lost.
     if choice == .done, updated.firstDoneOn == nil { updated.firstDoneOn = now }
+    // The saved assignment goes with the last step, in the same save (TALK1).
+    if choice == .done, after.allDone { updated.assignment = "" }
     let wrote = save(updated)
     // If the last step cannot be saved, the step stays open so the student can tap Done again.
     if !wrote, choice == .done, after.allDone {
@@ -378,8 +402,13 @@ public final class AppModel {
   public func park(_ words: String) -> Bool {
     let text = Text.trimmed(words)
     guard !text.isEmpty else { return false }
+    let hadUnsaved = unsaved.contains(ParkedThoughts.fileName)
     parked.items.insert(ParkedThought(text: text, date: clock.now), at: 0)
-    save(parked)
+    guard save(parked) else {
+      parked.items.removeFirst()  // never shown as saved; the words stay in the student's box
+      if !hadUnsaved { forgetFailure(of: ParkedThoughts.fileName) }
+      return false
+    }
     return true
   }
 
@@ -387,8 +416,13 @@ public final class AppModel {
   public func saveRecall(_ words: String, stepId: Int?) -> Bool {
     let text = Text.trimmed(words)
     guard !text.isEmpty else { return false }
+    let hadUnsaved = unsaved.contains(RecallAnswers.fileName)
     recall.items.insert(RecallAnswer(stepId: stepId, answer: text, date: clock.now), at: 0)
-    save(recall)
+    guard save(recall) else {
+      recall.items.removeFirst()
+      if !hadUnsaved { forgetFailure(of: RecallAnswers.fileName) }
+      return false
+    }
     return true
   }
 
@@ -465,6 +499,7 @@ public final class AppModel {
     ladders = [:]
     lastTap = nil
     saveNote = nil
+    unsaved = []
     welcomeLine = Pickup.line(savedOn: nil, now: clock.now, in: content)
     planner.reset()
     talk.reset()
@@ -483,12 +518,22 @@ public final class AppModel {
   private func save<Value: Storable>(_ value: Value) -> Bool {
     do {
       try store.save(value)
-      saveNote = nil
+      unsaved.remove(Value.fileName)
+      // Saving one file does not hide that another one still isn't saved.
+      if unsaved.isEmpty { saveNote = nil }
       return true
     } catch {
+      unsaved.insert(Value.fileName)
       saveNote = Words.couldNotSave
       return false
     }
+  }
+
+  /// The change that could not be saved was taken back, so memory and the file agree again. The
+  /// screen that asked says what happened.
+  private func forgetFailure(of name: String) {
+    unsaved.remove(name)
+    if unsaved.isEmpty { saveNote = nil }
   }
 
   // MARK: What the learner record keeps

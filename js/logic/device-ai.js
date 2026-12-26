@@ -38,7 +38,7 @@ export const DEVICE_RULES = [
   "Write one sentence about what happened",
 ].join("\n");
 
-export const REPEATS_LINE = "The AI's suggestions repeated themselves, so I left them out.";
+export { REPEATS_LINE } from "./step-coach.js";
 
 // The two chat messages for a small model: the rules, then the kind, optional class, quoted assignment and count.
 export function buildDeviceMessages({ kind, text, className = "", count }) {
@@ -57,32 +57,28 @@ export function buildDeviceMessages({ kind, text, className = "", count }) {
   ];
 }
 
-// The app's normal step check, plus one more for small models: the same step twice means no steps.
-// Returns what readSuggestReply returns, or { fallback: "repeats" }.
+// The app's normal step check, which also refuses a list that repeats a step (small models can loop).
 export function readDeviceReply(content, count) {
-  const reply = readSuggestReply(content, count);
-  if (!reply.steps) {
-    return reply;
-  }
-  const seen = new Set();
-  for (const step of reply.steps) {
-    const key = step.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-    if (seen.has(key)) {
-      return { fallback: "repeats" };
-    }
-    seen.add(key);
-  }
-  return reply;
+  return readSuggestReply(content, count);
 }
 
 // Which AI this device can run: "chrome" when Chrome's built-in AI is offered, else "gemma" when WebGPU works,
 // else null. chromeState is what LanguageModel.availability() said ("available", "downloadable",
 // "downloading", "unavailable") or null when there is no LanguageModel.
-export function chooseEngine({ chromeState, webGpu }) {
+// Gemma needs about 860 MB, so it is not offered on an iPhone or iPad (the browser closes a tab that uses that much)
+// or on a device that says it has less than 8 GB of memory, such as most school Chromebooks. memoryGb is what the
+// browser reports, or undefined when it does not say (Safari and Firefox): those are offered it as before.
+export const GEMMA_MIN_MEMORY_GB = 8;
+
+function roomForGemma({ ios, memoryGb }) {
+  return ios !== true && !(typeof memoryGb === "number" && memoryGb < GEMMA_MIN_MEMORY_GB);
+}
+
+export function chooseEngine({ chromeState, webGpu, ios, memoryGb }) {
   if (chromeState === "available" || chromeState === "downloadable" || chromeState === "downloading") {
     return "chrome";
   }
-  return webGpu === true ? "gemma" : null;
+  return webGpu === true && roomForGemma({ ios, memoryGb }) ? "gemma" : null;
 }
 
 // The words the Settings section shows for an engine.

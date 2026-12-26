@@ -11,7 +11,7 @@ const walk = (dir) => readdirSync(dir).flatMap((n) => {
   return statSync(f).isDirectory() ? walk(f).map((x) => `${n}/${x}`) : [n];
 });
 
-test("site folder holds only index.html, the manifest, icons, css and js", () => {
+test("site folder holds only index.html, the manifest, icons, css, js and the about page", () => {
   const tmp = mkdtempSync(path.join(tmpdir(), "site-"));
   try {
     const out = path.join(tmp, "site");
@@ -19,6 +19,8 @@ test("site folder holds only index.html, the manifest, icons, css and js", () =>
     const expected = [
       "index.html",
       "manifest.webmanifest",
+      "version.txt",
+      ...walk(path.join(ROOT, "about")).map((f) => `about/${f}`),
       ...walk(path.join(ROOT, "css")).map((f) => `css/${f}`),
       ...walk(path.join(ROOT, "icons")).map((f) => `icons/${f}`),
       ...walk(path.join(ROOT, "js")).map((f) => `js/${f}`),
@@ -26,11 +28,12 @@ test("site folder holds only index.html, the manifest, icons, css and js", () =>
     assert.deepEqual(files, expected);
     assert.deepEqual(walk(out).sort(), expected);
     for (const f of files) {
-      assert.ok(/^(index\.html|manifest\.webmanifest|icons\/|css\/|js\/)/.test(f), f);
+      assert.ok(/^(index\.html|manifest\.webmanifest|version\.txt|about\/|icons\/|css\/|js\/)/.test(f), f);
       assert.ok(!/(^|\/)\./.test(f), `dotfile: ${f}`);
       assert.ok(!/(^|\/)(\.git|server|node_modules|ios|design|tests)\//.test(f), f);
       assert.ok(!/package(-lock)?\.json$|\.config\.js$|dev-server\.mjs$|\.md$/.test(f), f);
     }
+    assert.match(readFileSync(path.join(out, "version.txt"), "utf8"), /^Version \d{4}-\d{2}-\d{2}\.\d+\nBuild [0-9a-f]{10}\n$/);
     assert.match(readFileSync(path.join(out, "index.html"), "utf8"), /js\/boot\.js\?v=[0-9a-f]{10}/);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
