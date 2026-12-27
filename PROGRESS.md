@@ -8,12 +8,12 @@ The memory between sessions for the **website**, and for work that spans both ap
 
 | | State |
 |---|---|
-| Pull request 11, branch `no-ai-steps-v2` | **Open.** Better steps for short prompts, "Not quite? Switch to:", better full assignments, and a distress check with no AI, in both apps. Website tested; iPhone compiled, 864 logic tests pass, **not tried on a phone** |
-| `main` | Version `2026-12-25.11`. Tested on the website; compiled and logic-tested on the iPhone |
+| `main` | Version `2026-12-26.3`. Website tested; iPhone compiled, 864 logic tests pass |
+| Newest change, `2026-12-26.3` (pull request 11) | Better steps for short prompts, "Not quite? Switch to:", better full assignments, and a distress check with no AI, in both apps. Merged 2026-12-27. **Not yet on the live website or in `testflight`. No try on a phone is recorded** |
 | The live website | `2026-12-25.10`, put up by the parent on 2026-12-25. The about page is at `about/` |
 | `testflight` (iPhone releases) | `2026-12-25.10`, without the about page, which is only for the website |
 | Newest change, `.11` (pull request 9) | Uses more of an AI's good steps, in both apps (`design/rejected-steps-view.md`). Merged 2026-12-26. **Not yet on the live website or in `testflight`, and not tried with a real AI** |
-| The original repository, `GreenDemond/CapstoneProject` | Last updated 2026-12-12. Holds everything on `main` at `.11` (its pull request 3, merged 2026-12-26) |
+| The original repository, `GreenDemond/CapstoneProject` | Last updated 2026-12-12. Has everything up to `.11` (its pull request 3, merged 2026-12-26). The parent asked for `2026-12-26.3` to be sent there too, 2026-12-27 |
 | Ben | Has not signed off on anything from December. The parent said he will have Ben try the site on his Chromebook |
 
 If this table and GitHub disagree, GitHub is right: `git fetch`, then look at the branches and open pull requests.
@@ -23,7 +23,7 @@ If this table and GitHub disagree, GitHub is right: `git fetch`, then look at th
 Each has a design note, and rows in `DECISIONS.md`.
 
 - **Steps made from the assignment, with no AI**, in both apps (`design/step-maker.md`). One set of code: `js/logic/step-maker.js` with `assignment-parts.js`, `line-sorter.js`, `vague-asks.js`, `common-jobs.js` and `step-words.js`. It covers full assignments, very short prompts ("build an iphone app"), about 55 everyday jobs, and one big job written in a few sentences.
-- **In pull request 11:** short prompts read by kind of work and where the student is stuck (`js/logic/short-ask.js`, `design/no-ai-steps-v2.md`, "As built"), and the distress check (`js/logic/distress.js`, `design/distress-check.md`).
+- **Short prompts and the distress check (pull request 11):** short prompts read by kind of work and where the student is stuck (`js/logic/short-ask.js`, `design/no-ai-steps-v2.md`, "As built"), and the distress check (`js/logic/distress.js`, `design/distress-check.md`).
 - **The AI switch at the top of the home screen** ("Use AI to suggest steps"), and a label on every list: Made by AI, Made without AI, or Some steps are from AI. Off means no request is sent.
 - **Unfinished work is kept** until Start: the assignment, the picks and the steps (`design/keep-data-safe.md`). Two open tabs no longer undo each other's steps. 19 bugs from a review on 2026-12-25 were fixed.
 - **Lines from the assignment** (`design/suggestions-batch.md`): the main thing, Add as a step, due dates into the calendar form, and "Essay, step 2 of 5" when picking work back up.
@@ -36,8 +36,8 @@ Everything older (chat, helpers, profile, calendar, coaching moves, voice, on-de
 
 ## Tests, last run 2026-12-26 on this branch
 
-- On `no-ai-steps-v2`: lint clean, logic tests 989 of 989, browser tests at desktop size 554 of 554.
-- On `main`, lint: clean. Logic tests: 973 of 973.
+- `main` at `2026-12-26.3`: lint clean, logic tests 989 of 989, browser tests at desktop size 554 of 554, iPhone logic tests 864 of 864.
+- Before that, at `.11`: lint clean, logic tests 973 of 973.
 - Browser tests, desktop size, in Linux Chrome: 545 of 545.
 - iPhone logic tests, on the parent's Mac: 851 of 851.
 
@@ -77,6 +77,6 @@ Everything older (chat, helpers, profile, calendar, coaching moves, voice, on-de
 
 1. Act on what the parent finds with a real AI. A step that gives away an answer comes first. If lists say "Made by AI" but look like the built-in ones, improve what is sent to the AI (`STEP_RULES` in `js/logic/step-coach.js`, `stepCoach.rules` in `ios/Shared/content.json`; keep them the same).
 2. Fix what Ben reports from his Chromebook. Add his assignments to `tests/fixtures/step-maker/open.json` with names taken out, only if he agrees. This repository is public.
-3. Finish pull request 11: a try on a phone, then the wording. Build the trained sorter in `design/no-ai-steps-v2.md` only if Ben's own prompts still go wrong. The varied Stuck hints there (Phase 6) wait for his words.
+3. Pull request 11: a try on a phone, then Ben's say on the wording. Build the trained sorter in `design/no-ai-steps-v2.md` only if Ben's own prompts still go wrong. The varied Stuck hints there (Phase 6) wait for his words.
 4. Put the coaching memory in Save a copy.
 5. Housekeeping, with the parent's yes: old branches (`AGENTS.md`, "Taking over"), extra folders on his Mac, and `web-app/` if it is still there.

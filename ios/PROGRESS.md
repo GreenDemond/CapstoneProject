@@ -8,8 +8,8 @@ Read this first in any session. It is the memory between sessions. Rewrite it ea
 
 | | State |
 |---|---|
-| Pull request 11, branch `no-ai-steps-v2` | **Open.** Compiled (app, UI tests) on GitHub's Mac, and all 864 logic tests passed there and on the parent's Mac, 2026-12-26. **Not tried on a phone; UI tests not run.** Short prompts, "Not quite? Switch to:" and the distress check |
-| `main` | Tag `2026-12-25.11` |
+| Newest change, `2026-12-26.3` (pull request 11) | Merged 2026-12-27. Compiled (app, UI tests) on GitHub's Mac, and all 864 logic tests passed there and on the parent's Mac, 2026-12-26. **No try on a phone is recorded; UI tests not run.** Short prompts, "Not quite? Switch to:" and the distress check |
+| `main` | Tag `2026-12-26.3` |
 | `testflight` | Tag `2026-12-25.10` |
 | On the parent's iPhone | He ran `.6`, then said the next one worked as expected, calendar included (2026-12-25) |
 | Newest change, `.11` (pull request 9) | Merged 2026-12-26. The parent compiled it and all 851 logic tests passed on his Mac. **Not tried with a real AI; UI tests not run** |
@@ -40,7 +40,7 @@ Everything older is built: Today, the editor, Work, Stuck, Drifted, Talk, own AI
 - **T14, the answer-giving checks, has not been run for any AI.** The AI parts are "built, not cleared". D8 is still a draft.
 - **Gates were skipped in December.** STEPS1, the review fixes, CAL1 and pull request 9 were built from a Linux workspace, with no fresh Checker and no UI run. Gates 2 and 3 are still owed.
 - **An AI's steps are all or nothing.** One bad line and none are used. Tag `.11` should make that rarer.
-- **Distress:** on `main`, the trusted-adult line depends on the AI. Pull request 11 adds a small phrase check with no AI (`../design/distress-check.md`). It is a small net, not a safety system, and the parent wants the phrases left as they are for now (2026-12-27).
+- **Distress:** the trusted-adult line comes from the AI, or from a small phrase check with no AI (`../design/distress-check.md`). It is a small net, not a safety system, and the parent wants the phrases left as they are for now (2026-12-27).
 - **An external TestFlight group, "Bens Testers", has a public join link** (seen 2026-12-18). The rules hold outside testers until T14, D8 and permission are settled. Builds go to the internal group "Ben Testers" only.
 - **Look it up** needs a real contact in `WikipediaLookUp.userAgent` before anyone but Ben uses the app.
 - **Slow launch** on the parent's phone: no cause found in the code. Next: the App Launch template in Instruments, on the phone.
