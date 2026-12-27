@@ -1,6 +1,6 @@
 # A check for distress with no AI
 
-**Built 2026-12-26 in both apps. The word list and the wording wait for the parent and Ben.** The website is tested. The iPhone compiles and its logic tests pass; it has not been tried on a phone.
+**Built 2026-12-26 in both apps. The parent was shown the phrases in plain words and wants no changes for now (2026-12-27). Ben has not seen the wording.** The website is tested. The iPhone compiles and its logic tests pass; it has not been tried on a phone.
 
 ## Why
 Rule 11 says distress text gets a "talk to an adult you trust" line. Until now only an AI could raise it, so with AI off, or when the AI missed it, nothing showed. On 2026-11-17 Ben decided a word list was over-building. The parent put it back on the backlog on 2026-12-25 and asked for it on 2026-12-26, before any classmate uses the app.
@@ -32,6 +32,6 @@ The same line as before: "If something serious is going on, please talk to an ad
 It knows phrases, not meaning. It will miss other wordings, other languages, spelling it hasn't seen, and hints. It will sometimes show when nothing is wrong ("my mom is gonna kill me"). **It is a small net, not a safety system**, and must never be described as one.
 
 ## For the parent and Ben
-1. Read both lists in `js/logic/distress.js`. Add or remove phrases.
-2. Should the line name a helpline, such as 988? Nothing in the research files supports a particular number, so none is shown. That is the parent's call.
+1. The phrases: no changes for now (parent, 2026-12-27).
+2. A helpline, such as 988: not for now (parent, 2026-12-27). Look at both again before classmates use either app.
 3. Is "If these words are from your assignment, press Suggest some to start again" the right way to go on?

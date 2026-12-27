@@ -68,7 +68,7 @@ Everything older (chat, helpers, profile, calendar, coaching moves, voice, on-de
 
 **The parent**
 1. With a real AI on, make steps for five real assignments in each app. Count how many say "Made by AI", and report any step that gives away an answer. Then deploy `.11`.
-2. Pull request 11: try it on his iPhone (device checks 116 and 117). Read the phrases in `js/logic/distress.js` and say what to change. Should the line name a helpline?
+2. Pull request 11: try it on his iPhone (device checks 116 and 117). The distress phrases stay as they are, with no helpline, for now (2026-12-27).
 3. Confirm the draft T8 rows in `DECISIONS.md`. Run the answer-giving and distress checks before any classmate uses an AI part. Teacher approval and written parent permission come first too.
 4. Whether to turn on Look it up (`LOOKUP_ENABLED` in `js/lookup-config.js`).
 5. `design/deploy.md` shows an old server address. He chose to leave it for now (2026-12-25). Ask him for the current one; don't guess.
