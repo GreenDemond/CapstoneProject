@@ -8,7 +8,7 @@ The memory between sessions for the **website**, and for work that spans both ap
 
 | | State |
 |---|---|
-| Pull request 11, branch `no-ai-steps-v2` | **Open.** Better steps for short prompts, "Not quite? Switch to:", better full assignments, and a distress check with no AI, in both apps. Website tested; **iPhone not compiled** |
+| Pull request 11, branch `no-ai-steps-v2` | **Open.** Better steps for short prompts, "Not quite? Switch to:", better full assignments, and a distress check with no AI, in both apps. Website tested; iPhone compiled, 864 logic tests pass, **not tried on a phone** |
 | `main` | Version `2026-12-25.11`. Tested on the website; compiled and logic-tested on the iPhone |
 | The live website | `2026-12-25.10`, put up by the parent on 2026-12-25. The about page is at `about/` |
 | `testflight` (iPhone releases) | `2026-12-25.10`, without the about page, which is only for the website |
@@ -68,7 +68,7 @@ Everything older (chat, helpers, profile, calendar, coaching moves, voice, on-de
 
 **The parent**
 1. With a real AI on, make steps for five real assignments in each app. Count how many say "Made by AI", and report any step that gives away an answer. Then deploy `.11`.
-2. Pull request 11: build the iPhone app and run `swift test`. Read the phrases in `js/logic/distress.js` and say what to change. Should the line name a helpline?
+2. Pull request 11: try it on his iPhone (device checks 116 and 117). Read the phrases in `js/logic/distress.js` and say what to change. Should the line name a helpline?
 3. Confirm the draft T8 rows in `DECISIONS.md`. Run the answer-giving and distress checks before any classmate uses an AI part. Teacher approval and written parent permission come first too.
 4. Whether to turn on Look it up (`LOOKUP_ENABLED` in `js/lookup-config.js`).
 5. `design/deploy.md` shows an old server address. He chose to leave it for now (2026-12-25). Ask him for the current one; don't guess.
@@ -77,6 +77,6 @@ Everything older (chat, helpers, profile, calendar, coaching moves, voice, on-de
 
 1. Act on what the parent finds with a real AI. A step that gives away an answer comes first. If lists say "Made by AI" but look like the built-in ones, improve what is sent to the AI (`STEP_RULES` in `js/logic/step-coach.js`, `stepCoach.rules` in `ios/Shared/content.json`; keep them the same).
 2. Fix what Ben reports from his Chromebook. Add his assignments to `tests/fixtures/step-maker/open.json` with names taken out, only if he agrees. This repository is public.
-3. Finish pull request 11: the iPhone build, then the wording. Build the trained sorter in `design/no-ai-steps-v2.md` only if Ben's own prompts still go wrong. The varied Stuck hints there (Phase 6) wait for his words.
+3. Finish pull request 11: a try on a phone, then the wording. Build the trained sorter in `design/no-ai-steps-v2.md` only if Ben's own prompts still go wrong. The varied Stuck hints there (Phase 6) wait for his words.
 4. Put the coaching memory in Save a copy.
 5. Housekeeping, with the parent's yes: old branches (`AGENTS.md`, "Taking over"), extra folders on his Mac, and `web-app/` if it is still there.

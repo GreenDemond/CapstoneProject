@@ -8,7 +8,7 @@ Parts without a direct study are marked **"design judgment, to be tested"**.
 
 > ## As built, 2026-12-26
 >
-> **Built: the distress check, Phases 0, 1, 2 and 4, in both apps.** The website is tested; the iPhone is written, not compiled. **Not built:** the trained sorter (Phase 3), retraining the line sorter (Phase 5), and the other no-AI hints (Phase 6). What follows is the original proposal. Where the two differ, this box is right.
+> **Built: the distress check, Phases 0, 1, 2 and 4, in both apps.** The website is tested; the iPhone compiles and its logic tests pass, but it has not been tried on a phone. **Not built:** the trained sorter (Phase 3), retraining the line sorter (Phase 5), and the other no-AI hints (Phase 6). What follows is the original proposal. Where the two differ, this box is right.
 >
 > | | Before | Now |
 > |---|---|---|

@@ -1,6 +1,6 @@
 # A check for distress with no AI
 
-**Built 2026-12-26 in both apps. The word list and the wording wait for the parent and Ben.** The website is tested. The iPhone is written, not compiled.
+**Built 2026-12-26 in both apps. The word list and the wording wait for the parent and Ben.** The website is tested. The iPhone compiles and its logic tests pass; it has not been tried on a phone.
 
 ## Why
 Rule 11 says distress text gets a "talk to an adult you trust" line. Until now only an AI could raise it, so with AI off, or when the AI missed it, nothing showed. On 2026-11-17 Ben decided a word list was over-building. The parent put it back on the backlog on 2026-12-25 and asked for it on 2026-12-26, before any classmate uses the app.

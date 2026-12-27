@@ -8,7 +8,7 @@ Read this first in any session. It is the memory between sessions. Rewrite it ea
 
 | | State |
 |---|---|
-| Pull request 11, branch `no-ai-steps-v2` | **Open. Not compiled anywhere yet.** Short prompts, "Not quite? Switch to:" and the distress check |
+| Pull request 11, branch `no-ai-steps-v2` | **Open.** Compiled (app, UI tests) on GitHub's Mac, and all 864 logic tests passed there and on the parent's Mac, 2026-12-26. **Not tried on a phone; UI tests not run.** Short prompts, "Not quite? Switch to:" and the distress check |
 | `main` | Tag `2026-12-25.11` |
 | `testflight` | Tag `2026-12-25.10` |
 | On the parent's iPhone | He ran `.6`, then said the next one worked as expected, calendar included (2026-12-25) |
@@ -31,7 +31,7 @@ Everything older is built: Today, the editor, Work, Stuck, Drifted, Talk, own AI
 - **GitHub's Mac, 2026-12-25, tag `.6`:** the app and its UI tests compiled, and all 850 logic tests passed. One line failed the format check and was fixed after.
 - **The parent's Mac, 2026-12-26, tag `.11`:** compiled, and all 851 logic tests passed. One harmless warning in app code: `entry` is never used, `AppModel.swift` line 638.
 - **UI tests:** last full pass on 2026-11-26. **Not run on any December work.** Run `checks/check.sh` on a Mac.
-- **Pull request 11:** new tests in `DistressTests` and `StepMakerTests`, and new shared cases, written but never run.
+- **Pull request 11:** new tests in `DistressTests` and `StepMakerTests`, and new shared cases, all passing on 2026-12-26.
 - **Device checks 105 to 117** in `checks/device-checks.md` cover December. The parent has tried some by hand; none are recorded as done.
 - GitHub's Mac check often fails with "The job was not acquired by Runner". That means no Mac was free. It says nothing about the code.
 
@@ -59,7 +59,7 @@ Everything older is built: Today, the editor, Work, Stuck, Drifted, Talk, own AI
 
 ## Next (in order)
 
-1. Get pull request 11 to compile and pass `swift test`.
+1. Pull request 11 on a phone: device checks 116 and 117.
 2. Run `checks/check.sh` with the UI tests on everything from December. Fix what fails.
 3. Gates 2 and 3 on the December work, by a fresh reviewer.
 4. The first TestFlight build from `testflight`.
