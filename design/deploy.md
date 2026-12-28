@@ -16,6 +16,10 @@ Needs `rsync` (already on a Mac) and `ssh` access to the server.
 2. If the list looks right, run it for real by adding `--yes`:
    `scripts/deploy-site.sh hagan@ip-10-0-0-34:/var/www/localhost/htdocs/ben/CapstoneProject/ --yes`
 
+**Options for ssh** (another port, key or setting) go last, after `--`. Use the same ones for the dry run and the real one:
+`scripts/deploy-site.sh user@host:/path/ --yes -- -p 2222 -i ~/.ssh/my_key`
+To avoid typing them each time, put them under the server's name in `~/.ssh/config`; the script picks that up by itself. Never write a key or its contents in this repository.
+
 The output lists every file. `>f+++++++++` is new, `>f.st......` is changed, `.f` is unchanged and skipped, `*deleting` is removed from the server. A summary of counts and sizes follows. If rsync fails, the script stops with an error and does not print "Done".
 
 The server user and path above are the example from today; use your own if they differ.
